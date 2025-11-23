@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Умный Дом - Панель Управления</title>
+    <link rel="stylesheet" href="assets/css/style.css?v=39">
+    <link rel="stylesheet" href="assets/css/animations.css?v=33">
+    <link rel="stylesheet" href="assets/css/toast.css?v=1">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- Polyfill for crypto.randomUUID (для старых браузеров + глобальный alias) -->
+    <script>
+        (function(root) {
+            const fallbackRandomValues = (buffer) => {
+                for (let i = 0; i < buffer.length; i++) {
+                    buffer[i] = Math.floor(Math.random() * 256);
+                }
+                return buffer;
+            };
+
+            const generateUUID = (getRandomValuesFn) => {
+                const bytes = new Uint8Array(16);
+                (getRandomValuesFn || fallbackRandomValues)(bytes);
+
+                bytes[6] = (bytes[6] & 0x0f) | 0x40;
+                bytes[8] = (bytes[8] & 0x3f) | 0x80;
+
+                const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0'));
+                return `${hex[0]}${hex[1]}${hex[2]}${hex[3]}-${hex[4]}${hex[5]}-${hex[6]}${hex[7]}-${hex[8]}${hex[9]}-${hex[10]}${hex[11]}${hex[12]}${hex[13]}${hex[14]}${hex[15]}`;
+            };
+
+            const ensureCryptoShape = (cryptoObj, context) => {
+                if (!cryptoObj) cryptoObj = {};
+
+                if (typeof cryptoObj.getRandomValues !== 'function') {
+                    const msCrypto = (context && context.msCrypto) || root.msCrypto;
+                    if (msCrypto && typeof msCrypto.getRandomValues === 'function') {
+                        cryptoObj.getRandomValues = msCrypto.getRandomValues.bind(msCrypto);
+                    } else {
+                        cryptoObj.getRandomValues = fallbackRandomValues;
+                    }
+                }
+
+                if (typeof cryptoObj.randomUUID !== 'function') {
+                    const randomUUIDImpl = function() {
+                        const getRandomValuesFn = cryptoObj.getRandomValues || fallbackRandomValues;
+                        return generateUUID(getRandomValuesFn);
+                    };
+
+                    try {
+                        Object.defineProperty(cryptoObj, 'randomUUID', {
+                            configurable: true,
+                            enumerable: true,
+                            writable: false,
+                            value: randomUUIDImpl
+                        });
+                    } catch (error) {
+                        cryptoObj.randomUUID = randomUUIDImpl;
+                    }
+                }
+
+                return cryptoObj;
+            };
+
+            const hookCryptoProperty = (target) => {
+                if (!target) return null;
+
+                let cryptoObj = ensureCryptoShape(target.crypto || target.msCrypto || {}, target);
+
+                try {
+                    Object.defineProperty(target, 'crypto', {
+                        configurable: true,
+                        enumerable: true,
+                        get() {
+                            return cryptoObj;
+                        },
+                        set(value) {
+                            cryptoObj = ensureCryptoShape(value || {}, target);
+                            console.warn('[polyfill] window.crypto reassigned, reapplying polyfill ->', value);
+                            if (typeof console !== 'undefined' && console.trace) {
+                                console.trace('[polyfill] window.crypto setter stack trace');
+                            }
+                        }
+                    });
+                } catch (error) {
+                    target.crypto = cryptoObj;
+                }
+
+                return cryptoObj;
+            };
+
+            const targets = new Set([
+                root,
+                typeof globalThis !== 'undefined' ? globalThis : null,
+                typeof window !== 'undefined' ? window : null,
+                typeof self !== 'undefined' ? self : null,
+                typeof global !== 'undefined' ? global : null
+            ]);
+
+            targets.forEach(hookCryptoProperty);
+
+            const primaryCrypto = (typeof globalThis !== 'undefined' && globalThis.crypto)
+                || (typeof window !== 'undefined' && window.crypto)
+                || hookCryptoProperty(root)
+                || {};
+
+            if (typeof root.Crypto !== 'function') {
+                try {
+                    root.Crypto = function Crypto() {};
+                } catch (error) {
+                    console.warn('[polyfill] unable to create global Crypto constructor', error);
+                }
+            }
+
+            if (root.Crypto && !root.Crypto.prototype) {
+                root.Crypto.prototype = {};
+            }
+
+            const polyfilledCrypto = ensureCryptoShape(primaryCrypto, root);
+            try {
+                polyfilledCrypto.webcrypto = polyfilledCrypto;
+                polyfilledCrypto.webCrypto = polyfilledCrypto;
+            } catch (error) {
+                /* ignore */
+            }
+
+            let prototypeCrypto;
+            try {
+                if (root.Crypto && root.Crypto.prototype) {
+                    prototypeCrypto = ensureCryptoShape(root.Crypto.prototype, root);
+                }
+            } catch (error) {
+                console.warn('[polyfill] failed to patch Crypto.prototype', error);
+            }
+
+            try {
+                if (root.Crypto) {
+                    Object.defineProperty(root.Crypto, 'randomUUID', {
+                        configurable: true,
+                        enumerable: false,
+                        writable: false,
+                        value: function() {
+                            const target = ensureCryptoShape(root.crypto || polyfilledCrypto, root);
+                            return target.randomUUID();
+                        }
+                    });
+                }
+            } catch (error) {
+                console.warn('[polyfill] failed to patch Crypto.randomUUID', error);
+            }
+
+            if (typeof root.cryptoRandomUUID !== 'function') {
+                root.cryptoRandomUUID = function() {
+                    const target = ensureCryptoShape(root.crypto || polyfilledCrypto, root);
+                    return target.randomUUID();
+                };
+            }
+
+            // Экспортируем для разных систем модулей
+            try {
+                if (typeof root !== 'undefined') {
+                    root.crypto = polyfilledCrypto;
+                }
+                if (typeof globalThis !== 'undefined') {
+                    globalThis.crypto = polyfilledCrypto;
+                }
+                if (typeof window !== 'undefined') {
+                    window.crypto = polyfilledCrypto;
+                }
+                if (typeof self !== 'undefined') {
+                    self.crypto = polyfilledCrypto;
+                }
+            } catch (error) {
+                console.warn('[polyfill] failed to assign crypto globally', error);
+            }
+
+            let nodeStyleCryptoModule;
+            const ensureNodeCryptoModule = () => {
+                if (nodeStyleCryptoModule) return nodeStyleCryptoModule;
+                const randomBytes = function(size) {
+                    const buffer = new Uint8Array(size);
+                    (polyfilledCrypto.getRandomValues || fallbackRandomValues)(buffer);
+                    return buffer;
+                };
+
+                nodeStyleCryptoModule = {
+                    randomUUID: () => polyfilledCrypto.randomUUID(),
+                    randomBytes,
+                    webcrypto: polyfilledCrypto,
+                    get webCrypto() {
+                        return polyfilledCrypto;
+                    },
+                    get webcrypto() {
+                        return polyfilledCrypto;
+                    },
+                    get randomInt() {
+                        return function(min, max) {
+                            const range = max - min;
+                            if (!Number.isFinite(range) || range <= 0) {
+                                throw new RangeError('Invalid range for randomInt');
+                            }
+                            const buffer = new Uint32Array(1);
+                            (polyfilledCrypto.getRandomValues || fallbackRandomValues)(buffer);
+                            return min + (buffer[0] % range);
+                        };
+                    }
+                };
+
+                nodeStyleCryptoModule.default = nodeStyleCryptoModule;
+                return nodeStyleCryptoModule;
+            };
+
+            try {
+                polyfilledCrypto.default = polyfilledCrypto;
+            } catch (error) {
+                /* ignore */
+            }
+
+            try {
+                // eslint-disable-next-line no-var
+                var crypto = polyfilledCrypto;
+            } catch (error) {
+                /* ignore */
+            }
+
+            if (typeof window !== 'undefined' && typeof window.require !== 'function') {
+                window.require = function(moduleName) {
+                    if (moduleName === 'crypto') {
+                        return ensureNodeCryptoModule();
+                    }
+                    throw new Error('Module not found: ' + moduleName);
+                };
+            }
+
+            if (typeof define === 'function' && define.amd) {
+                define('crypto', [], function() {
+                    return ensureNodeCryptoModule();
+                });
+            }
+
+            if (typeof module === 'object' && module && typeof module.exports === 'object') {
+                module.exports = ensureNodeCryptoModule();
+            }
+
+            targets.forEach((target) => {
+                if (!target) return;
+                hookCryptoProperty(target);
+            });
+
+            if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+                window.addEventListener('error', () => {
+                    try {
+                        console.warn('[polyfill] on error: typeof crypto.randomUUID =', typeof window.crypto?.randomUUID);
+                    } catch (innerError) {
+                        console.warn('[polyfill] on error: failed to inspect crypto', innerError);
+                    }
+                }, { once: false });
+            }
+
+            console.info('[polyfill] crypto.randomUUID ready:', typeof polyfilledCrypto.randomUUID === 'function');
+        })(window);
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom"></script>
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/toast-notifications.js"></script>
+    <script src="assets/js/websocket-client.js"></script>
+    <script src="assets/js/websocket-handlers.js"></script>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="loading-screen">
+        <div class="loading-container">
+            <div class="loading-spinner">
+                <div class="spinner"></div>
+            </div>
+            <div class="loading-content">
+                <h2 id="loading-title">Подключение к серверу</h2>
+                <p id="loading-message">Установка соединения...</p>
+                <div class="loading-progress">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progress-fill"></div>
+                    </div>
+                    <span class="progress-text" id="progress-text">0%</span>
+                </div>
+                <div class="loading-actions" id="loading-actions" style="display: none;">
+                    <button id="retry-connection" class="retry-btn">
+                        <i class="fas fa-redo"></i>
+                        Повторить подключение
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="app-container" id="app-container" style="opacity: 0; visibility: hidden;">
+        <!-- Sidebar -->
+        <nav class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <i class="fas fa-home"></i>
+                    <span>Умный Дом</span>
+                </div>
+                <button class="sidebar-toggle-btn" id="sidebar-toggle-btn" title="Свернуть меню">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+            </div>
+            
+            <div class="sidebar-menu">
+                <a href="#" class="menu-item active" data-view="dashboard">
+                    <i class="fas fa-tachometer-alt"></i>
+                    <span>Дашборд</span>
+                </a>
+                <a href="#" class="menu-item" data-view="lights">
+                    <i class="fas fa-lightbulb"></i>
+                    <span>Освещение</span>
+                </a>
+                <a href="#" class="menu-item" data-view="climate">
+                    <i class="fas fa-thermometer-half"></i>
+                    <span>Климат</span>
+                </a>
+                <a href="#" class="menu-item" data-view="devices">
+                    <i class="fas fa-plug"></i>
+                    <span>Устройства</span>
+                </a>
+                <a href="#" class="menu-item" data-view="security">
+                    <i class="fas fa-shield-alt"></i>
+                    <span>Безопасность</span>
+                </a>
+                <a href="#" class="menu-item" data-view="energy">
+                    <i class="fas fa-bolt"></i>
+                    <span>Энергия</span>
+                </a>
+                <a href="#" class="menu-item" data-view="notifications">
+                    <div class="icon-container">
+                        <i class="fas fa-bell"></i>
+                        <span class="notification-badge" id="notification-badge" style="display: none;">0</span>
+                    </div>
+                    <span>Уведомления</span>
+                </a>
+                <a href="#" class="menu-item" data-view="automation">
+                    <i class="fas fa-robot"></i>
+                    <span>Автоматизация</span>
+                </a>
+                <a href="#" class="menu-item" data-view="weather">
+                    <i class="fas fa-cloud-sun"></i>
+                    <span>Погода</span>
+                </a>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="header">
+                <div class="header-left">
+                    <button class="sidebar-toggle">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <h1 class="page-title">Дашборд</h1>
+                </div>
+                <div class="header-right">
+                    <!-- Connection Status Indicator -->
+                    <div id="connection-status" class="connection-status" style="display: none;">
+                        <i class="fas fa-circle"></i>
+                        <span id="connection-text">Подключение...</span>
+                    </div>
+                    
+                    <div class="weather-widget" style="cursor: pointer;">
+                        <i class="fas fa-cloud-sun"></i>
+                        <span>22°C</span>
+                    </div>
+                    <div class="theme-toggle-slider" id="theme-toggle" title="Переключить тему">
+                        <div class="theme-toggle-track">
+                            <div class="theme-toggle-thumb">
+                                <i class="fas fa-sun theme-icon sun-icon"></i>
+                                <i class="fas fa-moon theme-icon moon-icon"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="user-menu">
+                        <i class="fas fa-user-circle"></i>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Page Loading Indicator -->
+            <div id="page-loading" class="page-loading" style="display: none;">
+                <div class="page-loading-content">
+                    <div class="page-spinner"></div>
+                    <div class="page-loading-text">Загрузка данных...</div>
+                </div>
+            </div>
+
+            <!-- Dashboard View -->
+            <div class="view-container" id="dashboard-view">
+                <div class="dashboard-grid">
+                    <!-- Quick Actions -->
+                    <div class="card quick-actions">
+                        <div class="card-header">
+                            <h3>Быстрые действия</h3>
+                        </div>
+                        <div class="card-content">
+                            <div class="quick-action-buttons">
+                                <button class="quick-btn" data-action="all-lights-off">
+                                    <i class="fas fa-lightbulb"></i>
+                                    <span>Выключить все</span>
+                                </button>
+                                <button class="quick-btn" data-action="all-lights-on">
+                                    <i class="fas fa-lightbulb"></i>
+                                    <span>Включить все</span>
+                                </button>
+                                <button class="quick-btn" data-action="security-mode">
+                                    <i class="fas fa-shield-alt"></i>
+                                    <span>Режим охраны</span>
+                                </button>
+                                <button class="quick-btn" data-action="energy-save">
+                                    <i class="fas fa-leaf"></i>
+                                    <span>Экономия</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Climate Overview -->
+                    <div class="card climate-overview">
+                        <div class="card-header">
+                            <h3>Климат</h3>
+                        </div>
+                        <div class="card-content">
+                            <div class="climate-stats">
+                                <div class="climate-item clickable-climate" data-type="temperature">
+                                    <i class="fas fa-thermometer-half"></i>
+                                    <div class="climate-info">
+                                        <span class="climate-value">--°C</span>
+                                        <span class="climate-label">Температура</span>
+                                    </div>
+                                </div>
+                                <div class="climate-item clickable-climate" data-type="humidity">
+                                    <i class="fas fa-tint"></i>
+                                    <div class="climate-info">
+                                        <span class="climate-value">--%</span>
+                                        <span class="climate-label">Влажность</span>
+                                    </div>
+                                </div>
+                                <div class="climate-item clickable-climate" data-type="co2">
+                                    <i class="fas fa-wind"></i>
+                                    <div class="climate-info">
+                                        <span class="climate-value">-- ppm</span>
+                                        <span class="climate-label">CO2</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Energy Usage -->
+                    <div class="card energy-usage">
+                        <div class="card-header">
+                            <h3>Потребление энергии</h3>
+                        </div>
+                        <div class="card-content">
+                            <div class="energy-stats">
+                                <div class="energy-item clickable-energy" data-type="current">
+                                    <i class="fas fa-bolt"></i>
+                                    <div class="energy-info">
+                                        <span class="energy-value">1.2 kW</span>
+                                        <span class="energy-label">Текущее</span>
+                                    </div>
+                                </div>
+                                <div class="energy-item clickable-energy" data-type="daily">
+                                    <i class="fas fa-calendar-day"></i>
+                                    <div class="energy-info">
+                                        <span class="energy-value">24.5 kWh</span>
+                                        <span class="energy-label">Сегодня</span>
+                                    </div>
+                                </div>
+                                <div class="energy-item clickable-energy" data-type="monthly">
+                                    <i class="fas fa-calendar-alt"></i>
+                                    <div class="energy-info">
+                                        <span class="energy-value">745 kWh</span>
+                                        <span class="energy-label">Этот месяц</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Security Status -->
+                    <div class="card security-status">
+                        <div class="card-header">
+                            <h3>Безопасность</h3>
+                        </div>
+                        <div class="card-content">
+                            <div class="security-indicators">
+                                <div class="security-item status-ok">
+                                    <i class="fas fa-check-circle"></i>
+                                    <span>Система активна</span>
+                                </div>
+                                <div class="security-item status-ok">
+                                    <i class="fas fa-door-closed"></i>
+                                    <span>Двери закрыты</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Network Status -->
+                    <div class="card network-status">
+                        <div class="card-header">
+                            <h3>Состояние сети</h3>
+                        </div>
+                        <div class="card-content">
+                            <div class="network-stats">
+                                <div class="network-stat-item online">
+                                    <div class="network-stat-icon">
+                                        <i class="fas fa-wifi"></i>
+                                    </div>
+                                    <div class="network-stat-info">
+                                        <span class="network-stat-value" id="online-devices">8</span>
+                                        <span class="network-stat-label">Онлайн</span>
+                                    </div>
+                                </div>
+                                <div class="network-stat-item offline">
+                                    <div class="network-stat-icon">
+                                        <i class="fas fa-wifi-slash"></i>
+                                    </div>
+                                    <div class="network-stat-info">
+                                        <span class="network-stat-value" id="offline-devices">2</span>
+                                        <span class="network-stat-label">Оффлайн</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="network-main">
+                                <div class="network-icon">
+                                    <i class="fas fa-network-wired"></i>
+                                </div>
+                                <div class="network-info">
+                                    <div class="network-stat">
+                                        <div class="network-stat-label">Пинг</div>
+                                        <div class="network-stat-value" id="network-ping">12 мс</div>
+                                    </div>
+                                    <div class="network-stat">
+                                        <div class="network-stat-label">Стабильность</div>
+                                        <div class="network-stat-value" id="network-stability">99.8%</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Activity -->
+                    <div class="card recent-activity">
+                        <div class="card-header">
+                            <h3>Последняя активность</h3>
+                        </div>
+                        <div class="card-content">
+                            <div class="activity-list scrollable-activity-compact">
+                                <div class="activity-item">
+                                    <i class="fas fa-lightbulb"></i>
+                                    <div class="activity-info">
+                                        <span class="activity-text">Свет в гостиной включен</span>
+                                        <span class="activity-time">2 минуты назад</span>
+                                    </div>
+                                </div>
+                                <div class="activity-item">
+                                    <i class="fas fa-thermometer-half"></i>
+                                    <div class="activity-info">
+                                        <span class="activity-text">Температура изменена на 22°C</span>
+                                        <span class="activity-time">5 минут назад</span>
+                                    </div>
+                                </div>
+                                <div class="activity-item">
+                                    <i class="fas fa-door-open"></i>
+                                    <div class="activity-info">
+                                        <span class="activity-text">Входная дверь открыта</span>
+                                        <span class="activity-time">10 минут назад</span>
+                                    </div>
+                                </div>
+                                <div class="activity-item">
+                                    <i class="fas fa-bolt"></i>
+                                    <div class="activity-info">
+                                        <span class="activity-text">Потребление энергии: 1.2 kW</span>
+                                        <span class="activity-time">12 минут назад</span>
+                                    </div>
+                                </div>
+                                <div class="activity-item">
+                                    <i class="fas fa-tv"></i>
+                                    <div class="activity-info">
+                                        <span class="activity-text">Телевизор выключен</span>
+                                        <span class="activity-time">15 минут назад</span>
+                                    </div>
+                                </div>
+                                <div class="activity-item">
+                                    <i class="fas fa-coffee"></i>
+                                    <div class="activity-info">
+                                        <span class="activity-text">Кофемашина включена</span>
+                                        <span class="activity-time">18 минут назад</span>
+                                    </div>
+                                </div>
+                                <div class="activity-item">
+                                    <i class="fas fa-wind"></i>
+                                    <div class="activity-info">
+                                        <span class="activity-text">Вентилятор включен в спальне</span>
+                                        <span class="activity-time">20 минут назад</span>
+                                    </div>
+                                </div>
+                                <div class="activity-item">
+                                    <i class="fas fa-shield-alt"></i>
+                                    <div class="activity-info">
+                                        <span class="activity-text">Система безопасности активирована</span>
+                                        <span class="activity-time">25 минут назад</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lights View -->
+            <div class="view-container" id="lights-view" style="display: none;">
+                <div class="devices-grid" id="lights-grid">
+                    <!-- Light cards will be generated dynamically -->
+                </div>
+            </div>
+
+            <!-- Climate View -->
+            <div class="view-container" id="climate-view" style="display: none;">
+                <div class="devices-grid">
+                    <div class="device-card climate-card" data-device="thermostat">
+                        <div class="device-header">
+                            <h3>Термостат</h3>
+                            <div class="device-status">
+                                <span class="status-indicator active"></span>
+                                <span>Активен</span>
+                            </div>
+                        </div>
+                        <div class="device-controls">
+                            <div class="temperature-control">
+                                <label>Температура</label>
+                                <div class="temperature-display">
+                                    <div class="temperature-current">
+                                        <span class="temperature-label">Текущая</span>
+                                        <span class="temperature-value">--°C</span>
+                                    </div>
+                                    <div class="temperature-target">
+                                        <span class="temperature-label">Целевая</span>
+                                        <span class="temperature-target-value">--°C</span>
+                                    </div>
+                                </div>
+                                <input type="range" class="temperature-slider" min="16" max="30" value="20">
+                            </div>
+                            <div class="mode-control">
+                                <label>Режим</label>
+                                <div class="mode-buttons-grid">
+                                    <button class="mode-btn active" data-mode="auto">
+                                        <i class="fas fa-magic"></i>
+                                        <span>Авто</span>
+                                    </button>
+                                    <button class="mode-btn" data-mode="heat">
+                                        <i class="fas fa-fire"></i>
+                                        <span>Обогрев</span>
+                                    </button>
+                                    <button class="mode-btn" data-mode="cool">
+                                        <i class="fas fa-snowflake"></i>
+                                        <span>Охлаждение</span>
+                                    </button>
+                                    <button class="mode-btn" data-mode="dehumidify">
+                                        <i class="fas fa-tint"></i>
+                                        <span>Осушение</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="device-actions">
+                            <button class="device-btn toggle-btn" data-device="thermostat">
+                                <i class="fas fa-power-off"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="device-card climate-card" data-device="humidifier">
+                        <div class="device-header">
+                            <h3>Увлажнитель</h3>
+                            <div class="device-status">
+                                <span class="status-indicator active"></span>
+                                <span>Активен</span>
+                            </div>
+                        </div>
+                        <div class="device-controls">
+                            <div class="humidity-control">
+                                <label>Влажность</label>
+                                <div class="humidity-display">
+                                    <span class="humidity-value">--%</span>
+                                </div>
+                                <input type="range" class="humidity-slider" min="30" max="70" value="50">
+                            </div>
+                        </div>
+                        <div class="device-actions">
+                            <button class="device-btn toggle-btn" data-device="humidifier">
+                                <i class="fas fa-power-off"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="device-card climate-card" data-device="co2-sensor">
+                        <div class="device-header">
+                            <h3>Датчик CO2</h3>
+                            <div class="device-status">
+                                <span class="status-indicator active"></span>
+                                <span>Активен</span>
+                            </div>
+                        </div>
+                        <div class="device-controls">
+                            <div class="co2-control">
+                                <label>Уровень CO2</label>
+                                <div class="co2-display">
+                                    <div class="co2-value">-- ppm</div>
+                                    <div class="co2-status">
+                                        <span class="co2-status-text">Норма</span>
+                                    </div>
+                                </div>
+                                <div class="co2-chart">
+                                    <div class="co2-bar">
+                                        <div class="co2-fill" style="width: 42%;"></div>
+                                        <input type="range" class="threshold-slider" min="400" max="1500" value="900">
+                                    </div>
+                                    <div class="co2-labels">
+                                        <span>400</span>
+                                        <span>700</span>
+                                        <span>1000</span>
+                                        <span>1500</span>
+                                    </div>
+                                </div>
+                                <div class="co2-threshold-control">
+                                    <label>Порог уведомления</label>
+                                    <div class="threshold-display">
+                                        <span class="threshold-value">900 ppm</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="device-actions">
+                            <button class="device-btn toggle-btn" data-device="co2-sensor">
+                                <i class="fas fa-power-off"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Devices View -->
+            <div class="view-container" id="devices-view" style="display: none;">
+                <div class="devices-grid" id="devices-grid">
+                    <!-- Device cards will be generated dynamically -->
+                </div>
+            </div>
+
+            <!-- Security View -->
+            <div class="view-container" id="security-view" style="display: none;">
+                <div class="devices-grid" id="security-grid">
+                    <!-- Security cards will be generated dynamically -->
+                </div>
+            </div>
+
+            <!-- Energy View -->
+            <div class="view-container" id="energy-view" style="display: none;">
+                <div class="energy-dashboard">
+                    <div class="energy-overview">
+                        <div class="energy-card">
+                            <h3>Текущее потребление</h3>
+                            <div class="energy-value-large">1.2 kW</div>
+                            <div class="energy-trend up">
+                                <i class="fas fa-arrow-up"></i>
+                                <span>+0.3 kW</span>
+                            </div>
+                        </div>
+                        <div class="energy-card">
+                            <h3>Потребление сегодня</h3>
+                            <div class="energy-value-large">24.5 kWh</div>
+                            <div class="energy-trend down">
+                                <i class="fas fa-arrow-down"></i>
+                                <span>-2.1 kWh</span>
+                            </div>
+                        </div>
+                        <div class="energy-card">
+                            <h3>Потребление за месяц</h3>
+                            <div class="energy-value-large">745 kWh</div>
+                            <div class="energy-trend down">
+                                <i class="fas fa-arrow-down"></i>
+                                <span>-45 kWh</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="energy-chart-section">
+                        <h3>График потребления энергии</h3>
+                        <div class="chart-container-large">
+                            <canvas id="energy-page-chart"></canvas>
+                        </div>
+                        <div class="chart-controls-inline">
+                            <div class="chart-control-group">
+                                <label for="energy-page-timeframe">Период:</label>
+                                <select id="energy-page-timeframe" class="chart-select">
+                                    <option value="1day">Последние 24 часа</option>
+                                    <option value="3days">Последние 3 дня</option>
+                                    <option value="1week" selected>Последняя неделя</option>
+                                </select>
+                            </div>
+                            <button id="refresh-energy-page-chart" class="btn btn-primary">
+                                <i class="fas fa-sync-alt"></i>
+                                Обновить
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="energy-breakdown">
+                        <h3>Потребление по устройствам</h3>
+                        <div class="device-energy-list" id="energy-categories">
+                            <!-- Данные будут загружены динамически -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Automation View -->
+            <div class="view-container" id="automation-view" style="display: none;">
+                <div class="automation-dashboard">
+                    <div class="automation-list" id="automation-list">
+                        <!-- Automation cards will be generated dynamically -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Weather View -->
+            <div class="view-container" id="weather-view" style="display: none;">
+                <div class="weather-dashboard">
+                    <!-- Current Weather -->
+                    <div class="card weather-current">
+                        <div class="card-header">
+                            <h3>Текущая погода</h3>
+                            <div class="weather-location" id="current-city">
+                                <i class="fas fa-map-marker-alt"></i>
+                                <span>Москва</span>
+                            </div>
+                        </div>
+                        <div class="card-content">
+                            <div class="current-weather-info weather-content">
+                                <div class="weather-main">
+                                    <div class="weather-icon animated-cloud">
+                                        <i class="fas fa-cloud-sun"></i>
+                                    </div>
+                                    <div class="weather-temp">
+                                        <span class="temp-value" id="current-temp">22°C</span>
+                                        <span class="temp-feels">Ощущается как 24°C</span>
+                                    </div>
+                                </div>
+                                <div class="weather-details">
+                                    <div class="weather-detail">
+                                        <i class="fas fa-eye"></i>
+                                        <span>Видимость: 10 км</span>
+                                    </div>
+                                    <div class="weather-detail">
+                                        <i class="fas fa-tint"></i>
+                                        <span>Влажность: 65%</span>
+                                    </div>
+                                    <div class="weather-detail">
+                                        <i class="fas fa-wind"></i>
+                                        <span>Ветер: 12 км/ч</span>
+                                    </div>
+                                    <div class="weather-detail">
+                                        <i class="fas fa-thermometer-half"></i>
+                                        <span>Давление: 1013 гПа</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Hourly Forecast -->
+                    <div class="card weather-hourly">
+                        <div class="card-header">
+                            <h3>Прогноз на 24 часа</h3>
+                        </div>
+                        <div class="card-content">
+                            <div class="hourly-forecast" id="hourly-forecast">
+                                <!-- Hourly forecast items will be generated dynamically -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Daily Forecast -->
+                    <div class="card weather-daily">
+                        <div class="card-header">
+                            <h3>Прогноз на неделю</h3>
+                        </div>
+                        <div class="card-content">
+                            <div class="daily-forecast" id="daily-forecast">
+                                <!-- Daily forecast items will be generated dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Notifications Page -->
+            <div class="view-container" id="notifications-view" style="display: none;">
+                <div class="notifications-container">
+                    <div class="notification-controls">
+                        <button class="btn btn-secondary" id="mark-all-read">Отметить все как прочитанные</button>
+                        <button class="btn btn-primary" id="refresh-notifications">Обновить</button>
+                    </div>
+                    <div class="notification-filters">
+                        <button class="filter-btn active" data-filter="all">Все</button>
+                        <button class="filter-btn" data-filter="unread">Непрочитанные</button>
+                        <button class="filter-btn" data-filter="critical">Критические</button>
+                        <button class="filter-btn" data-filter="warning">Предупреждения</button>
+                        <button class="filter-btn" data-filter="info">Информационные</button>
+                    </div>
+                    
+                    <div class="notifications-list" id="notifications-list">
+                        <!-- Notifications will be loaded here -->
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Sensors Modal -->
+    <div class="modal" id="sensors-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">Датчики температуры</h3>
+                <button class="modal-close" id="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="sensor-list" id="sensor-list">
+                    <!-- Список датчиков будет заполнен JavaScript -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Modal -->
+    <div class="modal" id="charts-modal">
+        <div class="modal-content charts-modal-content">
+            <div class="modal-header">
+                <h3 id="charts-modal-title">График исторических данных</h3>
+                <button class="modal-close" id="charts-modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="chart-controls">
+                    <div class="chart-control-group">
+                        <label for="chart-timeframe">Период:</label>
+                        <select id="chart-timeframe" class="chart-select">
+                            <option value="3hours">Последние 3 часа</option>
+                            <option value="6hours">Последние 6 часов</option>
+                            <option value="12hours">Последние 12 часов</option>
+                            <option value="1day">Последние 24 часа</option>
+                            <option value="3days">Последние 3 дня</option>
+                            <option value="1week" selected>Последняя неделя</option>
+                            <option value="1month">Последний месяц</option>
+                        </select>
+                    </div>
+                    <div class="chart-control-group">
+                        <label for="chart-granularity">Детализация:</label>
+                        <select id="chart-granularity" class="chart-select">
+                            <option value="1min">1 минута</option>
+                            <option value="5min">5 минут</option>
+                            <option value="15min" selected>15 минут</option>
+                            <option value="30min">30 минут</option>
+                            <option value="1hour">1 час</option>
+                            <option value="6hours">6 часов</option>
+                            <option value="1day">1 день</option>
+                        </select>
+                    </div>
+                    <button id="refresh-chart" class="btn btn-primary">
+                        <i class="fas fa-sync-alt"></i>
+                        Обновить
+                    </button>
+                    <button id="reset-zoom" class="btn btn-secondary">
+                        <i class="fas fa-expand-arrows-alt"></i>
+                        Сбросить зум
+                    </button>
+                </div>
+                <div class="chart-container">
+                    <canvas id="sensor-chart"></canvas>
+                </div>
+                <div class="chart-info">
+                    <div class="chart-stats" id="chart-stats">
+                        <!-- Статистика будет заполнена JavaScript -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Energy Charts Modal -->
+    <div class="modal" id="energy-charts-modal">
+        <div class="modal-content charts-modal-content">
+            <div class="modal-header">
+                <h3 id="energy-charts-modal-title">График потребления энергии</h3>
+                <button class="modal-close" id="energy-charts-modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="chart-controls">
+                    <div class="chart-control-group">
+                        <label for="energy-chart-timeframe">Период:</label>
+                        <select id="energy-chart-timeframe" class="chart-select">
+                            <option value="1day">Последние 24 часа</option>
+                            <option value="3days">Последние 3 дня</option>
+                            <option value="1week" selected>Последняя неделя</option>
+                        </select>
+                    </div>
+                    <div class="chart-control-group">
+                        <label for="energy-chart-granularity">Детализация:</label>
+                        <select id="energy-chart-granularity" class="chart-select">
+                            <option value="1min">1 минута</option>
+                            <option value="5min">5 минут</option>
+                            <option value="15min" selected>15 минут</option>
+                            <option value="30min">30 минут</option>
+                            <option value="1hour">1 час</option>
+                            <option value="6hours">6 часов</option>
+                            <option value="1day">1 день</option>
+                        </select>
+                    </div>
+                    <button id="refresh-energy-chart" class="btn btn-primary">
+                        <i class="fas fa-sync-alt"></i>
+                        Обновить
+                    </button>
+                    <button id="reset-energy-zoom" class="btn btn-secondary">
+                        <i class="fas fa-expand-arrows-alt"></i>
+                        Сбросить зум
+                    </button>
+                </div>
+                <div class="chart-container">
+                    <canvas id="energy-chart"></canvas>
+                </div>
+                <div class="chart-info">
+                    <div class="chart-stats" id="energy-chart-stats">
+                        <!-- Статистика будет заполнена JavaScript -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="assets/js/script.js?v=64"></script>
+</body>
+</html>

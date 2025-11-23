@@ -1,0 +1,466 @@
+/* Weather Icon Animations - Fixed Version */
+@keyframes sunRotate {
+    0% { 
+        transform: rotate(0deg) scale(1);
+        filter: drop-shadow(0 0 10px rgba(255, 215, 0, 0.6));
+    }
+    25% { 
+        transform: rotate(45deg) scale(1.05);
+        filter: drop-shadow(0 0 15px rgba(255, 215, 0, 0.8));
+    }
+    50% { 
+        transform: rotate(0deg) scale(1.1);
+        filter: drop-shadow(0 0 20px rgba(255, 215, 0, 1));
+    }
+    75% { 
+        transform: rotate(-45deg) scale(1.05);
+        filter: drop-shadow(0 0 15px rgba(255, 215, 0, 0.8));
+    }
+    100% { 
+        transform: rotate(0deg) scale(1);
+        filter: drop-shadow(0 0 10px rgba(255, 215, 0, 0.6));
+    }
+}
+
+@keyframes cloudFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-5px); }
+}
+
+@keyframes rainFall {
+    0%, 100% { 
+        transform: translateY(0px) translateX(0px);
+        opacity: 1;
+    }
+}
+
+@keyframes rainDrops {
+    0% { 
+        transform: translateY(0px) translateX(0px);
+        opacity: 1;
+    }
+    100% { 
+        transform: translateY(30px) translateX(0px);
+        opacity: 0;
+    }
+}
+
+@keyframes rainDrops2 {
+    0% { 
+        transform: translateY(0px) translateX(3px);
+        opacity: 1;
+    }
+    100% { 
+        transform: translateY(35px) translateX(-3px);
+        opacity: 0;
+    }
+}
+
+@keyframes rainDrops3 {
+    0% { 
+        transform: translateY(0px) translateX(-2px);
+        opacity: 1;
+    }
+    100% { 
+        transform: translateY(40px) translateX(2px);
+        opacity: 0;
+    }
+}
+
+@keyframes snowFall {
+    0% { transform: translateY(-10px) rotate(0deg); opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: 1; }
+    100% { transform: translateY(10px) rotate(15deg); opacity: 0; }
+}
+
+@keyframes lightning {
+    0%, 92%, 100% { 
+        opacity: 0.1;
+        filter: brightness(0.3);
+        transform: scale(1);
+    }
+    3% { 
+        opacity: 1;
+        filter: brightness(12);
+        transform: scale(1.3);
+    }
+    4% { 
+        opacity: 0.2;
+        filter: brightness(1.5);
+        transform: scale(1);
+    }
+    5% { 
+        opacity: 1;
+        filter: brightness(10);
+        transform: scale(1.2);
+    }
+    6% { 
+        opacity: 0.1;
+        filter: brightness(0.5);
+        transform: scale(1);
+    }
+    7% { 
+        opacity: 1;
+        filter: brightness(8);
+        transform: scale(1.1);
+    }
+    8% { 
+        opacity: 0.1;
+        filter: brightness(0.4);
+        transform: scale(1);
+    }
+}
+
+@keyframes moonGlow {
+    0%, 100% { 
+        filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.3));
+        transform: scale(1);
+    }
+    50% { 
+        filter: drop-shadow(0 0 15px rgba(255, 255, 255, 0.6));
+        transform: scale(1.05);
+    }
+}
+
+@keyframes windSway {
+    0%, 100% { transform: rotate(-2deg); }
+    25% { transform: rotate(2deg); }
+    50% { transform: rotate(-1deg); }
+    75% { transform: rotate(1deg); }
+}
+
+@keyframes stormCloud {
+    0%, 100% { 
+        transform: translateY(0px) scale(1);
+        filter: brightness(1);
+    }
+    50% { 
+        transform: translateY(-3px) scale(1.05);
+        filter: brightness(1.2);
+    }
+}
+
+@keyframes fog {
+    0%, 100% { opacity: 0.6; }
+    50% { opacity: 0.9; }
+}
+
+@keyframes showCloud {
+    0% { opacity: 0; }
+    100% { opacity: 1; }
+}
+
+/* Weather Icon Animation Classes */
+.weather-icon.animated-sun {
+    animation: sunRotate 12s ease-in-out infinite;
+    color: #ffd700;
+    position: relative;
+}
+
+.weather-icon.animated-sun::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 120%;
+    height: 120%;
+    background: radial-gradient(circle, rgba(255, 215, 0, 0.3) 0%, transparent 70%);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    animation: sunGlow 4s ease-in-out infinite;
+    z-index: -1;
+}
+
+@keyframes sunGlow {
+    0%, 100% { 
+        opacity: 0.3;
+        transform: translate(-50%, -50%) scale(1);
+    }
+    50% { 
+        opacity: 0.6;
+        transform: translate(-50%, -50%) scale(1.2);
+    }
+}
+
+.weather-icon.animated-cloud {
+    animation: cloudFloat 3s ease-in-out infinite;
+    color: #87ceeb;
+}
+
+.weather-icon.animated-rain {
+    color: #4682b4;
+    position: relative;
+}
+
+/* Логика: по умолчанию показываем облако со статичными каплями */
+/* Анимация только при наведении для прогнозов */
+
+.day-icon.animated-rain,
+.hour-icon.animated-rain {
+    color: #667eea;
+    position: relative;
+}
+
+.weather-icon.animated-snow {
+    animation: snowFall 4s linear infinite;
+    color: #ffffff;
+    position: relative;
+}
+
+.day-icon.animated-snow,
+.hour-icon.animated-snow {
+    color: #667eea;
+    position: relative;
+}
+
+.weather-icon.animated-snow::before {
+    content: '❄';
+    position: absolute;
+    top: -15px;
+    left: 45%;
+    transform: translateX(-50%);
+    color: #ffffff;
+    font-size: 0.6em;
+    animation: snowFall 5s linear infinite;
+    animation-delay: 1s;
+}
+
+.weather-icon.animated-snow::after {
+    content: '❄';
+    position: absolute;
+    top: -20px;
+    left: 55%;
+    transform: translateX(-50%);
+    color: #ffffff;
+    font-size: 0.5em;
+    animation: snowFall 6s linear infinite;
+    animation-delay: 2s;
+}
+
+.weather-icon.animated-lightning {
+    animation: lightning 3s ease-in-out infinite;
+    color: #ffd700;
+    text-shadow: 0 0 15px rgba(255, 215, 0, 1);
+    position: relative;
+    filter: drop-shadow(0 0 5px rgba(255, 215, 0, 0.5));
+}
+
+.day-icon.animated-lightning,
+.hour-icon.animated-lightning {
+    color: #667eea;
+    position: relative;
+}
+
+.weather-icon.animated-lightning::before {
+    content: '';
+    position: absolute;
+    top: -10px;
+    left: -10px;
+    right: -10px;
+    bottom: -10px;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.6) 0%, rgba(255, 215, 0, 0.3) 30%, transparent 70%);
+    animation: lightning 3s ease-in-out infinite;
+    pointer-events: none;
+    z-index: -1;
+    border-radius: 50%;
+}
+
+.weather-icon.animated-moon {
+    animation: moonGlow 4s ease-in-out infinite;
+    color: #e6e6fa;
+    position: relative;
+}
+
+.weather-icon.animated-moon::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 150%;
+    height: 150%;
+    background: radial-gradient(circle, rgba(230, 230, 250, 0.2) 0%, transparent 70%);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    animation: moonAura 6s ease-in-out infinite;
+    z-index: -1;
+}
+
+@keyframes moonAura {
+    0%, 100% { 
+        opacity: 0.2;
+        transform: translate(-50%, -50%) scale(1);
+    }
+    50% { 
+        opacity: 0.4;
+        transform: translate(-50%, -50%) scale(1.3);
+    }
+}
+
+.weather-icon.animated-wind {
+    animation: windSway 2s ease-in-out infinite;
+    color: #87ceeb;
+}
+
+.weather-icon.animated-storm {
+    animation: stormCloud 2s ease-in-out infinite;
+    color: #696969;
+}
+
+.weather-icon.animated-fog {
+    animation: fog 3s ease-in-out infinite;
+    color: #c0c0c0;
+}
+
+/* Стили для иконок прогнозов - один цвет */
+.day-icon,
+.hour-icon {
+    color: #667eea !important;
+}
+
+.day-icon.animated-cloud,
+.hour-icon.animated-cloud {
+    color: #667eea !important;
+}
+
+.day-icon.animated-sun,
+.hour-icon.animated-sun {
+    color: #667eea !important;
+}
+
+.day-icon.animated-moon,
+.hour-icon.animated-moon {
+    color: #667eea !important;
+}
+
+.day-icon.animated-fog,
+.hour-icon.animated-fog {
+    color: #667eea !important;
+}
+
+.day-icon.animated-wind,
+.hour-icon.animated-wind {
+    color: #667eea !important;
+}
+
+.day-icon.animated-storm,
+.hour-icon.animated-storm {
+    color: #667eea !important;
+}
+
+/* Анимации при наведении для прогнозов */
+.hour-item:hover .hour-icon.animated-rain,
+.day-item:hover .day-icon.animated-rain {
+    color: #4682b4 !important;
+}
+
+/* При наведении заменяем иконку дождя на облако и добавляем анимированные капли */
+.hour-item:hover .hour-icon.animated-rain,
+.day-item:hover .day-icon.animated-rain {
+    position: relative;
+}
+
+/* Скрываем статичные капли и показываем облако при наведении */
+.hour-item:hover .hour-icon.animated-rain i,
+.day-item:hover .day-icon.animated-rain i {
+    opacity: 0;
+}
+
+.hour-item:hover .hour-icon.animated-rain::after,
+.day-item:hover .day-icon.animated-rain::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 24px;
+    height: 14px;
+    background: #4682b4;
+    border-radius: 50px;
+    z-index: 1000;
+    box-shadow: 
+        -10px 0 0 -3px #4682b4,
+        10px 0 0 -3px #4682b4,
+        -6px -6px 0 -2px #4682b4,
+        6px -6px 0 -2px #4682b4,
+        -2px -8px 0 -1px #4682b4,
+        2px -8px 0 -1px #4682b4;
+}
+
+/* Добавляем анимированные капли дождя */
+.hour-item:hover .hour-icon.animated-rain::before,
+.day-item:hover .day-icon.animated-rain::before {
+    content: '•';
+    position: absolute;
+    top: 0px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #4682b4;
+    font-size: 0.8em;
+    font-weight: 900;
+    animation: rainDrops 1.2s linear infinite;
+    animation-delay: 0s;
+    z-index: 100;
+    pointer-events: none;
+    text-shadow: 0 0 2px rgba(70, 130, 180, 0.5);
+}
+
+/* Убираем дублирующиеся стили */
+
+/* Анимации при наведении для других иконок */
+.hour-item:hover .hour-icon.animated-sun,
+.day-item:hover .day-icon.animated-sun {
+    animation: sunRotate 6s ease-in-out infinite;
+    color: #ffd700 !important;
+    transform: scale(1.2);
+}
+
+.hour-item:hover .hour-icon.animated-cloud,
+.day-item:hover .day-icon.animated-cloud {
+    animation: cloudFloat 1s ease-in-out infinite;
+    color: #87ceeb !important;
+    transform: scale(1.2);
+}
+
+.hour-item:hover .hour-icon.animated-snow,
+.day-item:hover .day-icon.animated-snow {
+    animation: snowFall 2s linear infinite;
+    color: #ffffff !important;
+    transform: scale(1.2);
+}
+
+.hour-item:hover .hour-icon.animated-lightning,
+.day-item:hover .day-icon.animated-lightning {
+    animation: lightning 2s ease-in-out infinite;
+    color: #ffffff !important;
+    text-shadow: 0 0 20px rgba(255, 255, 255, 1);
+    transform: scale(1.2);
+}
+
+.hour-item:hover .hour-icon.animated-moon,
+.day-item:hover .day-icon.animated-moon {
+    animation: moonGlow 2s ease-in-out infinite;
+    color: #e6e6fa !important;
+    transform: scale(1.2);
+}
+
+.hour-item:hover .hour-icon.animated-wind,
+.day-item:hover .day-icon.animated-wind {
+    animation: windSway 1s ease-in-out infinite;
+    color: #87ceeb !important;
+    transform: scale(1.2);
+}
+
+.hour-item:hover .hour-icon.animated-storm,
+.day-item:hover .day-icon.animated-storm {
+    animation: stormCloud 1s ease-in-out infinite;
+    color: #696969 !important;
+    transform: scale(1.2);
+}
+
+.hour-item:hover .hour-icon.animated-fog,
+.day-item:hover .day-icon.animated-fog {
+    animation: fog 1.5s ease-in-out infinite;
+    color: #c0c0c0 !important;
+    transform: scale(1.2);
+}

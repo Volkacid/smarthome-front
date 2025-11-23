@@ -1,0 +1,2 @@
+user_token: "your-token-here"
+ws_endpoint: "ws://192.168.100.101:3333/ws/user"
