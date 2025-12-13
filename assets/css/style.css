@@ -3146,6 +3146,39 @@ body {
     color: #f44336;
 }
 
+.sensor-value.sensor-value-stale {
+    color: #f44336 !important;
+}
+
+.sensor-update-time {
+    position: absolute;
+    top: 0.5rem;
+    right: 2.5rem;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    background: rgba(255, 255, 255, 0.95);
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    z-index: 10;
+}
+
+[data-theme="dark"] .sensor-update-time {
+    background: rgba(40, 40, 55, 0.95);
+}
+
+.sensor-item:hover .sensor-update-time {
+    opacity: 1;
+}
+
+.sensor-update-time.sensor-update-stale {
+    color: #f44336;
+}
+
 /* Devices page styles */
 .test-controls {
     background: var(--bg-card);

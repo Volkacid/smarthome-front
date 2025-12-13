@@ -2943,12 +2943,29 @@ class SmartHomeDashboard {
             
                 const statusClass = sensor.status === 'online' ? 'status-online' : 'status-offline';
             
+            // Проверяем, прошло ли больше 3 часов с последнего обновления
+            let isStale = false;
+            let updateText = '';
+            if (sensor.lastUpdate) {
+                const milliseconds = sensor.lastUpdate > 1e12 ? sensor.lastUpdate : sensor.lastUpdate * 1000;
+                if (Number.isFinite(milliseconds) && milliseconds > 0) {
+                    const updateTime = new Date(milliseconds);
+                    const now = new Date();
+                    const hoursSinceUpdate = (now - updateTime) / (1000 * 60 * 60);
+                    isStale = hoursSinceUpdate > 3;
+                    updateText = this.formatSensorLastUpdate(sensor.lastUpdate);
+                }
+            }
+            
+            const staleClass = isStale ? 'sensor-update-stale' : '';
+            const valueStaleClass = isStale ? 'sensor-value-stale' : '';
+            
             sensorItem.innerHTML = `
                 <div class="sensor-info">
                     <div class="sensor-name">${sensor.name}</div>
                         <div class="sensor-location">${sensor.location || ''}</div>
                 </div>
-                    <div class="sensor-value ${statusClass}">${sensor.formattedValue}</div>
+                    <div class="sensor-value ${statusClass} ${valueStaleClass}">${sensor.formattedValue}</div>
                 <div class="sensor-chart-icon">
                     <i class="fas fa-chart-line"></i>
                 </div>
@@ -2956,7 +2973,13 @@ class SmartHomeDashboard {
 
                 const valueEl = sensorItem.querySelector('.sensor-value');
                 if (valueEl) {
-                    valueEl.title = this.formatSensorLastUpdate(sensor.lastUpdate);
+                    // Добавляем элемент с временем обновления
+                    if (updateText) {
+                        const updateEl = document.createElement('div');
+                        updateEl.className = `sensor-update-time ${staleClass}`;
+                        updateEl.textContent = updateText.replace('Обновлено: ', '');
+                        sensorItem.appendChild(updateEl);
+                    }
                 }
             
             // Добавляем обработчик клика для открытия графика
