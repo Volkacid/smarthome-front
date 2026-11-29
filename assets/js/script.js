@@ -399,85 +399,7 @@ class SmartHomeDashboard {
             },
             climate: {
                 'thermostat': { temperature: 22, targetTemperature: 22, mode: 'auto', on: true, previousMode: 'auto' },
-                'humidifier': { humidity: 45, on: true },
                 'co2-sensor': { co2: 420, on: true, threshold: 900 }
-            },
-            security: {
-                'system': { mode: 'armed', on: true },
-                'camera': { on: true },
-                'motion-sensors': { 
-                    'living-room': false, 
-                    'kitchen': false, 
-                    'entrance': false 
-                }
-            },
-            automations: {
-                'morning-mode': { on: true },
-                'sleep-mode': { on: true },
-                'energy-save': { on: false }
-            },
-            smartDevices: {
-                // Living Room Devices
-                'tv-living-room': { on: true, power: 85, room: 'living-room' },
-                'music-system': { on: false, power: 0, room: 'living-room' },
-                'ac-living-room': { on: true, power: 1200, room: 'living-room' },
-                'smart-plug-bedroom': { on: true, power: 25, room: 'living-room' },
-                'charging-station': { on: false, power: 0, room: 'living-room' },
-                'smart-projector': { on: false, power: 0, room: 'living-room' },
-                'game-console': { on: true, power: 180, room: 'living-room' },
-                'smart-dimmer': { on: true, power: 15, room: 'living-room' },
-                'smart-speaker': { on: true, power: 25, room: 'living-room' },
-                'robot-vacuum': { on: false, power: 0, room: 'living-room' },
-                'smart-vacuum': { on: false, power: 0, room: 'living-room' },
-                'smart-outlet-1': { on: false, power: 0, room: 'living-room' },
-                'smart-outlet-2': { on: false, power: 0, room: 'living-room' },
-                'smart-outlet-3': { on: false, power: 0, room: 'living-room' },
-                'smart-outlet-4': { on: false, power: 0, room: 'living-room' },
-                'smart-outlet-5': { on: false, power: 0, room: 'living-room' },
-                'smart-outlet-6': { on: false, power: 0, room: 'living-room' },
-                'smart-outlet-7': { on: false, power: 0, room: 'living-room' },
-                'smart-outlet-8': { on: false, power: 0, room: 'living-room' },
-                'smart-outlet-9': { on: false, power: 0, room: 'living-room' },
-                
-                // Kitchen Devices
-                'refrigerator': { on: true, power: 150, room: 'kitchen' },
-                'dishwasher': { on: false, power: 0, room: 'kitchen' },
-                'coffee-machine': { on: true, power: 800, room: 'kitchen' },
-                'microwave': { on: false, power: 0, room: 'kitchen' },
-                'oven': { on: false, power: 0, room: 'kitchen' },
-                'stove': { on: true, power: 2000, room: 'kitchen' },
-                'hood': { on: true, power: 80, room: 'kitchen' },
-                'smart-plug-bathroom': { on: false, power: 0, room: 'kitchen' },
-                'smart-fridge': { on: true, power: 180, room: 'kitchen' },
-                'smart-stove': { on: true, power: 2200, room: 'kitchen' },
-                'smart-kettle': { on: false, power: 0, room: 'kitchen' },
-                
-                // Bedroom Devices
-                'smart-outlet-bedroom': { on: true, power: 25, room: 'bedroom' },
-                'bedside-lamp': { on: false, power: 0, room: 'bedroom' },
-                'bedroom-fan': { on: false, power: 0, room: 'bedroom' },
-                'bedroom-humidifier': { on: true, power: 40, room: 'bedroom' },
-                'smart-alarm': { on: true, power: 5, room: 'bedroom' },
-                'wireless-charger': { on: false, power: 0, room: 'bedroom' },
-                'smart-blinds': { on: false, power: 0, room: 'bedroom' },
-                'air-freshener': { on: true, power: 10, room: 'bedroom' },
-                'smart-thermometer': { on: true, power: 5, room: 'bedroom' },
-                'smart-alarm-2': { on: false, power: 0, room: 'bedroom' },
-                'smart-lamp': { on: true, power: 12, room: 'bedroom' },
-                
-                // Bathroom Devices
-                'towel-warmer': { on: true, power: 300, room: 'bathroom' },
-                'smart-outlet-bathroom': { on: false, power: 0, room: 'bathroom' },
-                'hair-dryer': { on: false, power: 0, room: 'bathroom' },
-                'bathroom-light': { on: true, power: 20, room: 'bathroom' },
-                'bathroom-ventilation': { on: true, power: 50, room: 'bathroom' },
-                'smart-mirror': { on: false, power: 0, room: 'bathroom' },
-                'floor-heating': { on: true, power: 800, room: 'bathroom' },
-                'water-heater': { on: true, power: 1500, room: 'bathroom' },
-                'smart-faucet': { on: false, power: 0, room: 'bathroom' },
-                'smart-shower': { on: true, power: 100, room: 'bathroom' },
-                'smart-bathtub': { on: false, power: 0, room: 'bathroom' },
-                'smart-toilet': { on: true, power: 50, room: 'bathroom' }
             }
         };
 
@@ -855,7 +777,7 @@ class SmartHomeDashboard {
         }
 
         const quickBtn = e.target.closest('.quick-btn');
-        if (quickBtn) return this.handleQuickAction(quickBtn.dataset.action);
+        if (quickBtn) return this.handleQuickAction(quickBtn);
 
         const climateItem = e.target.closest('.clickable-climate');
         if (climateItem) return void this.showSensorsModal(climateItem.dataset.type);
@@ -872,7 +794,7 @@ class SmartHomeDashboard {
         // .automation-btn проверяется до .toggle-btn: у сгенерированных карточек
         // автоматизации на кнопке есть оба класса
         const automationBtn = e.target.closest('.automation-btn');
-        if (automationBtn) return this.toggleAutomation(automationBtn.dataset.automation);
+        if (automationBtn) return this.warnUnsupported('Управление автоматизацией');
 
         const toggleBtn = e.target.closest('.toggle-btn');
         if (toggleBtn) return void this.onToggleButtonClick(toggleBtn);
@@ -890,6 +812,9 @@ class SmartHomeDashboard {
         if (el.classList.contains('effect-speed-slider')) return this.onEffectSpeedCommit(el);
         if (el.classList.contains('brightness-slider')) return this.onBrightnessCommit(el);
         if (el.classList.contains('temperature-slider')) return this.onTemperatureCommit(el);
+        if (el.classList.contains('humidity-slider') || el.classList.contains('threshold-slider')) {
+            return this.onUnsupportedSliderCommit(el);
+        }
     }
 
     handleDocumentInput(e) {
@@ -1036,7 +961,7 @@ class SmartHomeDashboard {
         if (deviceCard?.classList.contains('climate-card')) {
             this.toggleClimateCard(device);
         } else {
-            this.toggleDevice(device);
+            this.warnUnsupported('Управление устройством');
         }
     }
 
@@ -1047,21 +972,12 @@ class SmartHomeDashboard {
 
         const thermostatCard = container.closest('[data-device="thermostat"]');
         if (!thermostatCard?.classList.contains('climate-card')) {
-            // Прочие устройства (например, охрана) меняют режим только локально
-            this.updateMode(mode, container);
-            this.updateModeSelection(btn, container);
+            this.warnUnsupported('Смена режима охраны');
             return;
         }
 
-        if (!await this.sendThermostatModeMessage(mode)) {
-            // Откат: возвращаем подсветку ранее активной кнопке
-            const previouslyActive = container.querySelector('.mode-btn.active');
-            if (previouslyActive) {
-                previouslyActive.classList.add('active');
-                btn.classList.remove('active');
-            }
-            return;
-        }
+        // Подсветка меняется только после подтверждения сервером
+        if (!await this.sendThermostatModeMessage(mode)) return;
 
         const thermostat = this.devices.climate.thermostat;
         if (thermostat.mode && thermostat.mode !== mode) {
@@ -1069,8 +985,12 @@ class SmartHomeDashboard {
         }
         thermostat.mode = mode;
 
-        this.updateMode(mode, container);
         this.updateModeSelection(btn, container);
+    }
+
+    // Для контролов без команды на сервере: не изображаем успех, а говорим как есть
+    warnUnsupported(what) {
+        window.toastSystem?.warning(`${what}: пока не поддерживается сервером`);
     }
 
     // ---- Слайдеры ------------------------------------------------------------
@@ -1269,65 +1189,9 @@ class SmartHomeDashboard {
         localStorage.setItem('currentView', view);
     }
 
-    handleQuickAction(action) {
-        switch (action) {
-            case 'all-lights-off':
-                this.turnOffAllLights();
-                break;
-            case 'all-lights-on':
-                this.turnOnAllLights();
-                break;
-            case 'security-mode':
-                this.toggleSecurityMode();
-                break;
-            case 'energy-save':
-                this.toggleEnergySaveMode();
-                break;
-        }
-        this.showNotification(`Выполнено: ${this.getActionName(action)}`);
-    }
-
-    getActionName(action) {
-        const names = {
-            'all-lights-off': 'Выключить все светильники',
-            'all-lights-on': 'Включить все светильники',
-            'security-mode': 'Переключить режим безопасности',
-            'energy-save': 'Переключить режим экономии энергии'
-        };
-        return names[action] || action;
-    }
-
-    turnOffAllLights() {
-        Object.keys(this.devices.lights).forEach(light => {
-            this.devices.lights[light].on = false;
-        });
-    }
-
-    turnOnAllLights() {
-        Object.keys(this.devices.lights).forEach(light => {
-            this.devices.lights[light].on = true;
-        });
-    }
-
-    toggleSecurityMode() {
-        const currentMode = this.devices.security.system.mode;
-        const newMode = currentMode === 'armed' ? 'disarmed' : 'armed';
-        this.devices.security.system.mode = newMode;
-    }
-
-    toggleEnergySaveMode() {
-        this.devices.automations['energy-save'].on = !this.devices.automations['energy-save'].on;
-    }
-
-    toggleDevice(deviceId) {
-        if (this.devices.lights[deviceId]) {
-            this.devices.lights[deviceId].on = !this.devices.lights[deviceId].on;
-        } else if (this.devices.climate[deviceId]) {
-            this.devices.climate[deviceId].on = !this.devices.climate[deviceId].on;
-        } else if (this.devices.smartDevices[deviceId]) {
-            this.toggleSmartDevice(deviceId);
-            return; // toggleSmartDevice handles its own UI updates
-        }
+    // Команд для быстрых действий в контракте с сервером пока нет
+    handleQuickAction(btn) {
+        this.warnUnsupported(`«${btn.textContent.trim()}»`);
     }
 
     async toggleRoomLight(roomId) {
@@ -1440,10 +1304,25 @@ class SmartHomeDashboard {
     }
 
     updateHumidity(value) {
-        this.devices.climate.humidifier.humidity = parseInt(value);
-        const humidityValue = document.querySelector('.humidity-value');
-        if (humidityValue) {
-            humidityValue.textContent = `${value}%`;
+        const humidityTarget = document.querySelector('.humidity-target-value');
+        if (humidityTarget) {
+            humidityTarget.textContent = `${value}%`;
+        }
+    }
+
+    // Команд для увлажнителя и порога CO2 на сервере нет — возвращаем значение сервера
+    onUnsupportedSliderCommit(slider) {
+        const isHumidity = slider.classList.contains('humidity-slider');
+        this.warnUnsupported(isHumidity ? 'Целевая влажность' : 'Порог CO2');
+
+        const serverValue = slider.dataset.serverValue;
+        if (serverValue === undefined) return;
+
+        slider.value = serverValue;
+        if (isHumidity) {
+            this.updateHumidity(serverValue);
+        } else {
+            this.updateCO2Threshold(serverValue);
         }
     }
 
@@ -1750,20 +1629,6 @@ class SmartHomeDashboard {
         }, 'Ошибка изменения температуры термостата');
     }
 
-    updateMode(mode, container) {
-        console.log('updateMode called:', mode, container);
-        
-        if (container && container.closest('.climate-card')) {
-            this.devices.climate.thermostat.mode = mode;
-            console.log('Thermostat mode updated to:', mode);
-        } else if (container && container.closest('.security-card')) {
-            this.devices.security.system.mode = mode;
-            console.log('Security mode updated to:', mode);
-        } else {
-            console.log('No matching container found for mode update');
-        }
-    }
-
     updateModeSelection(selectedBtn, container) {
         if (!container || !selectedBtn) return;
         
@@ -1774,10 +1639,6 @@ class SmartHomeDashboard {
             btn.classList.remove('active');
         });
         selectedBtn.classList.add('active');
-    }
-
-    toggleAutomation(automationId) {
-        this.devices.automations[automationId].on = !this.devices.automations[automationId].on;
     }
 
     getDeviceFromSlider(slider) {
@@ -2101,7 +1962,9 @@ class SmartHomeDashboard {
             const list = Array.isArray(devices) ? devices : devices ? [devices] : [];
 
             const normalized = list.map(device => {
-                const lastValue = typeof device?.last_value === 'number' ? device.last_value : null;
+                // Без показаний сервер отдаёт last_update = 0 и last_value = 0
+                const hasData = device?.last_update > 0 && typeof device?.last_value === 'number';
+                const lastValue = hasData ? device.last_value : null;
                 return {
                     id: device?.id || device?.device_id || '',
                     name: device?.name || device?.device_name || 'Неизвестный датчик',
@@ -2172,16 +2035,17 @@ class SmartHomeDashboard {
         const granularitySeconds = message.granularity || this.getGranularitySeconds('15min');
         const granularityMs = granularitySeconds * 1000;
 
+        // Пустые интервалы сервер заполняет нулями: превращаем их в null, чтобы линия
+        // рвалась на пропуске, а не падала в 0 и не растягивала ось
         const points = targetDevice.values.map((rawValue, index) => {
-            const numericValue = typeof rawValue === 'number' ? rawValue : Number(rawValue);
-            const timestamp = startTimestamp + index * granularityMs;
+            const numericValue = Number(rawValue);
             return {
-                x: timestamp,
-                y: Number.isFinite(numericValue) ? Math.round(numericValue * 100) / 100 : null
+                x: startTimestamp + index * granularityMs,
+                y: Number.isFinite(numericValue) && numericValue !== 0 ? Math.round(numericValue * 100) / 100 : null
             };
-        }).filter(point => point.y !== null);
+        });
 
-        if (points.length === 0) {
+        if (points.every(point => point.y === null)) {
             return null;
         }
 
@@ -2302,141 +2166,6 @@ class SmartHomeDashboard {
         }, 100);
     }
 
-    updateDeviceNames(deviceElement, deviceCount) {
-        const deviceHeader = deviceElement.querySelector('.device-header h4');
-        const statusSpan = deviceElement.querySelector('.device-status span');
-        
-        if (deviceHeader) {
-            const originalName = deviceHeader.getAttribute('data-original-name');
-            
-            if (!originalName) {
-                deviceHeader.setAttribute('data-original-name', deviceHeader.textContent);
-            }
-            
-            const fullName = originalName || deviceHeader.textContent;
-            
-            // Apply name shortening based on device count
-            let displayName = fullName;
-            
-            if (deviceCount >= 5) {
-                // Most compact - use abbreviations
-                displayName = this.getShortName(fullName);
-            }
-            
-            deviceHeader.textContent = displayName;
-            
-            // Check if text is actually truncated and apply fade effect only if needed
-            this.checkTextTruncation(deviceHeader);
-        }
-        
-        if (statusSpan) {
-            const originalStatus = statusSpan.getAttribute('data-original-status');
-            
-            if (!originalStatus) {
-                statusSpan.setAttribute('data-original-status', statusSpan.textContent);
-            }
-            
-            const fullStatus = originalStatus || statusSpan.textContent;
-            
-            let displayStatus = fullStatus;
-            
-            // Determine grid columns based on device count
-            let gridColumns = 2; // Default 2 columns
-            if (deviceCount > 6) {
-                gridColumns = 3; // 3 columns for 7+ devices
-            }
-            
-            if (gridColumns === 3) {
-                // 3 columns - use short status
-                displayStatus = this.getShortStatus(fullStatus);
-            } else {
-                // 2 columns - use full status
-                displayStatus = fullStatus;
-            }
-            
-            statusSpan.textContent = displayStatus;
-        }
-    }
-
-    getShortName(name) {
-        const shortNames = {
-            // Living Room Devices
-            'Телевизор': 'Телевизор',
-            'Музыкальная система': 'Музыкальная',
-            'Кондиционер': 'Кондиц.',
-            'Умная розетка (спальня)': 'Умная розетка',
-            'Зарядная станция': 'Зарядная',
-            'Умный проектор': 'Умный проектор',
-            'Игровая приставка': 'Игровая приставка',
-            'Умный диммер': 'Умный диммер',
-            'Умная колонка': 'Умная колонка',
-            'Робот-пылесос': 'Робот-пылесос',
-            'Умный пылесос': 'Умный пылесос',
-            'Умная розетка': 'Умн. розетка',
-            'Умная розетка 2': 'Умн. розетка 2',
-            'Умная розетка 3': 'Умн. розетка 3',
-            'Умная розетка 4': 'Умн. розетка 4',
-            'Умная розетка 5': 'Умн. розетка 5',
-            'Умная розетка 6': 'Умн. розетка 6',
-            'Умная розетка 7': 'Умн. розетка 7',
-            'Умная розетка 8': 'Умн. розетка 8',
-            'Умная розетка 9': 'Умн. розетка 9',
-            
-            // Kitchen Devices
-            'Холодильник': 'Холодильник',
-            'Посудомоечная машина': 'Посудомойка',
-            'Кофемашина': 'Кофемашина',
-            'Микроволновка': 'Микроволновка',
-            'Духовой шкаф': 'Духовой шкаф',
-            'Варочная панель': 'Варочная панель',
-            'Вытяжка': 'Вытяжка',
-            'Умная розетка (ванная)': 'Умная розетка',
-            'Умный холодильник': 'Умный холодильник',
-            'Умная плита': 'Умная плита',
-            'Умный чайник': 'Умный чайник',
-            
-            // Bedroom Devices
-            'Умная розетка': 'Умная розетка',
-            'Прикроватная лампа': 'Прикроватная',
-            'Вентилятор': 'Вентилятор',
-            'Увлажнитель': 'Увлажнитель',
-            'Умный будильник': 'Умный будильник',
-            'Беспроводная зарядка': 'Беспроводная зарядка',
-            'Умные шторы': 'Умные шторы',
-            'Ароматизатор': 'Ароматизатор',
-            'Умный термометр': 'Умный термометр',
-            'Умный будильник 2': 'Умный будильник 2',
-            'Умная лампа': 'Умная лампа',
-            
-            // Bathroom Devices
-            'Полотенцесушитель': 'Полотенцесушитель',
-            'Фен': 'Фен',
-            'Светильник': 'Светильник',
-            'Умное зеркало': 'Умное зеркало',
-            'Подогрев пола': 'Подогрев пола',
-            'Водонагреватель': 'Водонагреватель',
-            'Умный кран': 'Умный кран',
-            'Умный душ': 'Умный душ',
-            'Умная ванна': 'Умная ванна',
-            'Умный туалет': 'Умный туалет'
-        };
-        
-        let result = shortNames[name] || name;
-        
-        // Ensure minimum 6 characters for readability
-        if (result.length < 6 && name.length >= 6) {
-            result = name.substring(0, 6);
-        }
-        
-        return result;
-    }
-
-    getShortStatus(status) {
-        if (status === 'Включен' || status === 'Включена') return 'Вкл';
-        if (status === 'Выключен' || status === 'Выключена') return 'Выкл';
-        return status;
-    }
-
     closeModal() {
         const modal = document.getElementById('sensors-modal');
         modal.style.display = 'none';
@@ -2450,112 +2179,6 @@ class SmartHomeDashboard {
         
         // Уничтожаем график при закрытии модального окна
         this.destroyChart('sensor-chart');
-    }
-
-    toggleSmartDevice(deviceId) {
-        const device = this.devices.smartDevices[deviceId];
-        if (device) {
-            device.on = !device.on;
-            
-            this.updateSmartDeviceUI(deviceId);
-            
-            const deviceName = this.getDeviceName(deviceId);
-            const status = device.on ? 'включено' : 'выключено';
-            this.showNotification(`${deviceName} ${status}`);
-        }
-    }
-
-    updateSmartDeviceUI(deviceId) {
-        const device = this.devices.smartDevices[deviceId];
-        const button = document.querySelector(`[data-device="${deviceId}"]`);
-        const deviceElement = button?.closest('.smart-device');
-        const statusSpan = deviceElement?.querySelector('.device-status span');
-        
-        if (button && device && statusSpan) {
-            if (device.on) {
-                button.classList.add('active');
-                statusSpan.setAttribute('data-original-status', 'Включен');
-                statusSpan.textContent = 'Включен';
-            } else {
-                button.classList.remove('active');
-                statusSpan.setAttribute('data-original-status', 'Выключен');
-                statusSpan.textContent = 'Выключен';
-            }
-            
-            this.updateDeviceNames(deviceElement, 3); // Default device count
-            
-            const deviceHeader = deviceElement.querySelector('.device-header h4');
-            if (deviceHeader) {
-                this.checkTextTruncation(deviceHeader);
-            }
-        }
-    }
-
-    getDeviceName(deviceId) {
-        const names = {
-            // Living Room Devices
-            'tv-living-room': 'Телевизор',
-            'music-system': 'Музыкальная система',
-            'ac-living-room': 'Кондиционер',
-            'smart-plug-bedroom': 'Умная розетка (спальня)',
-            'charging-station': 'Зарядная станция',
-            'smart-projector': 'Умный проектор',
-            'game-console': 'Игровая приставка',
-            'smart-dimmer': 'Умный диммер',
-            'smart-speaker': 'Умная колонка',
-            'robot-vacuum': 'Робот-пылесос',
-            'smart-vacuum': 'Умный пылесос',
-            'smart-outlet-1': 'Умная розетка',
-            'smart-outlet-2': 'Умная розетка 2',
-            'smart-outlet-3': 'Умная розетка 3',
-            'smart-outlet-4': 'Умная розетка 4',
-            'smart-outlet-5': 'Умная розетка 5',
-            'smart-outlet-6': 'Умная розетка 6',
-            'smart-outlet-7': 'Умная розетка 7',
-            'smart-outlet-8': 'Умная розетка 8',
-            'smart-outlet-9': 'Умная розетка 9',
-            
-            // Kitchen Devices
-            'refrigerator': 'Холодильник',
-            'dishwasher': 'Посудомоечная машина',
-            'coffee-machine': 'Кофемашина',
-            'microwave': 'Микроволновка',
-            'oven': 'Духовой шкаф',
-            'stove': 'Варочная панель',
-            'hood': 'Вытяжка',
-            'smart-plug-bathroom': 'Умная розетка (ванная)',
-            'smart-fridge': 'Умный холодильник',
-            'smart-stove': 'Умная плита',
-            'smart-kettle': 'Умный чайник',
-            
-            // Bedroom Devices
-            'smart-outlet-bedroom': 'Умная розетка',
-            'bedside-lamp': 'Прикроватная лампа',
-            'bedroom-fan': 'Вентилятор',
-            'bedroom-humidifier': 'Увлажнитель',
-            'smart-alarm': 'Умный будильник',
-            'wireless-charger': 'Беспроводная зарядка',
-            'smart-blinds': 'Умные шторы',
-            'air-freshener': 'Ароматизатор',
-            'smart-thermometer': 'Умный термометр',
-            'smart-alarm-2': 'Умный будильник 2',
-            'smart-lamp': 'Умная лампа',
-            
-            // Bathroom Devices
-            'towel-warmer': 'Полотенцесушитель',
-            'smart-outlet-bathroom': 'Умная розетка',
-            'hair-dryer': 'Фен',
-            'bathroom-light': 'Светильник',
-            'bathroom-ventilation': 'Вытяжка',
-            'smart-mirror': 'Умное зеркало',
-            'floor-heating': 'Подогрев пола',
-            'water-heater': 'Водонагреватель',
-            'smart-faucet': 'Умный кран',
-            'smart-shower': 'Умный душ',
-            'smart-bathtub': 'Умная ванна',
-            'smart-toilet': 'Умный туалет'
-        };
-        return names[deviceId] || 'Устройство';
     }
 
     getDeviceTypeName(type) {
@@ -2917,51 +2540,29 @@ class SmartHomeDashboard {
         const deviceCard = document.querySelector(`[data-device="${device}"]`);
         if (!deviceCard) return;
 
-        if (this.devices.climate[device]) {
-            const wasOn = this.devices.climate[device].on;
-            const isOn = !wasOn;
+        // Включать и выключать с сервера можно только термостат
+        if (device !== 'thermostat') {
+            this.warnUnsupported(`Включение и выключение «${deviceCard.querySelector('h3')?.textContent}»`);
+            return;
+        }
 
-            // Special handling for thermostat
-            if (device === 'thermostat') {
-                if (isOn) {
-                    // Turning on: restore previous mode
-                    const previousMode = this.devices.climate[device].previousMode || 'auto';
-                    const success = await this.sendThermostatModeMessage(previousMode);
-                    
-                    if (success) {
-                        this.devices.climate[device].on = true;
-                        this.devices.climate[device].mode = previousMode;
-                        this.updateThermostatUI(deviceCard, true, previousMode);
-                    } else {
-                        const toggleBtn = deviceCard.querySelector('.toggle-btn');
-                        if (toggleBtn) {
-                            toggleBtn.classList.add('off');
-                        }
-                        return;
-                    }
-                } else {
-                    // Turning off: save current mode and send disabled mode (255)
-                    const currentMode = this.devices.climate[device].mode || 'auto';
-                    this.devices.climate[device].previousMode = currentMode;
-                    
-                    const success = await this.sendThermostatModeMessage(255);
-                    
-                    if (success) {
-                        this.devices.climate[device].on = false;
-                        this.updateThermostatUI(deviceCard, false, null);
-                    } else {
-                        const toggleBtn = deviceCard.querySelector('.toggle-btn');
-                        if (toggleBtn) {
-                            toggleBtn.classList.remove('off');
-                        }
-                        return;
-                    }
-                }
-            } else {
-                // For other climate devices (humidifier, co2-sensor), just update local state
-                this.devices.climate[device].on = isOn;
-                this.updateClimateDeviceUI(deviceCard, isOn);
-            }
+        const thermostat = this.devices.climate.thermostat;
+
+        if (!thermostat.on) {
+            // Turning on: restore previous mode
+            const previousMode = thermostat.previousMode || 'auto';
+            if (!await this.sendThermostatModeMessage(previousMode)) return;
+
+            thermostat.on = true;
+            thermostat.mode = previousMode;
+            this.updateThermostatUI(deviceCard, true, previousMode);
+        } else {
+            // Turning off: save current mode and send disabled mode (255)
+            thermostat.previousMode = thermostat.mode || 'auto';
+            if (!await this.sendThermostatModeMessage(255)) return;
+
+            thermostat.on = false;
+            this.updateThermostatUI(deviceCard, false, null);
         }
     }
 
@@ -3132,25 +2733,6 @@ class SmartHomeDashboard {
         `;
     }
 
-    getOptimalGranularity(timeSpan) {
-        // Определяем оптимальную детализацию на основе временного диапазона
-        if (timeSpan < 2 * 60 * 60 * 1000) { // Менее 2 часов
-            return '1min';
-        } else if (timeSpan < 6 * 60 * 60 * 1000) { // Менее 6 часов
-            return '5min';
-        } else if (timeSpan < 12 * 60 * 60 * 1000) { // Менее 12 часов
-            return '15min';
-        } else if (timeSpan < 3 * 24 * 60 * 60 * 1000) { // Менее 3 дней
-            return '30min';
-        } else if (timeSpan < 7 * 24 * 60 * 60 * 1000) { // Менее недели
-            return '1hour';
-        } else if (timeSpan < 30 * 24 * 60 * 60 * 1000) { // Менее месяца
-            return '6hours';
-        } else {
-            return '1day'; // Для месяца и более
-        }
-    }
-
     createChart(chartData) {
         // Настройки цветов в зависимости от типа датчика
         const colors = {
@@ -3213,23 +2795,17 @@ class SmartHomeDashboard {
             yAxisTitle: this.getYAxisLabel(chartData.type),
             xAxisTitle: 'Время',
             beginAtZero: false,
+            // Цвета осей, подписей и сетки задаёт createUniversalChart через cssVar():
+            // строки вида 'var(--...)' canvas не понимает
             chartOptions: {
                 scales: {
                     x: {
                         type: 'time',
-                        display: true,
-                        title: {
-                            display: true,
-                            text: 'Время',
-                            color: 'var(--text-primary)'
-                        },
                         ticks: {
-                            color: 'var(--text-secondary)',
                             maxTicksLimit: 15,
                             source: 'auto'
                         },
                         grid: {
-                            color: 'var(--border-color)',
                             drawBorder: false
                         },
                         time: {
@@ -3241,17 +2817,7 @@ class SmartHomeDashboard {
                         }
                     },
                     y: {
-                        display: true,
-                        title: {
-                            display: true,
-                            text: this.getYAxisLabel(chartData.type),
-                            color: 'var(--text-primary)'
-                        },
-                        ticks: {
-                            color: 'var(--text-secondary)'
-                        },
                         grid: {
-                            color: 'var(--border-color)',
                             drawBorder: false
                         }
                     }
@@ -3270,7 +2836,8 @@ class SmartHomeDashboard {
                         pan: {
                             enabled: true,
                             mode: 'x',
-                            modifierKey: 'ctrl'
+                            modifierKey: 'ctrl',
+                            onPanComplete: ({chart}) => this.updateVisibleRangeStats(chart)
                         },
                         zoom: {
                             wheel: {
@@ -3281,9 +2848,7 @@ class SmartHomeDashboard {
                                 enabled: true
                             },
                             mode: 'x',
-                            onZoom: ({chart}) => {
-                                this.handleZoomChange(chart);
-                            }
+                            onZoomComplete: ({chart}) => this.updateVisibleRangeStats(chart)
                         },
                         limits: {
                             x: {
@@ -3370,9 +2935,11 @@ class SmartHomeDashboard {
             };
         }
 
+        // Пропуски приходят как null, а Number(null) === 0 — отсеиваем их до преобразования
         const numericData = data
+            .filter(value => value !== null && value !== undefined)
             .map(value => Number(value))
-            .filter(value => Number.isFinite(value) && value !== 0);
+            .filter(value => Number.isFinite(value));
 
         if (numericData.length === 0) {
             return {
@@ -3386,16 +2953,8 @@ class SmartHomeDashboard {
         const min = Math.min(...numericData);
         const max = Math.max(...numericData);
         const avg = numericData.reduce((a, b) => a + b, 0) / numericData.length;
+        const current = numericData[numericData.length - 1];
 
-        let current = 0;
-        for (let i = data.length - 1; i >= 0; i--) {
-            const numericValue = Number(data[i]);
-            if (Number.isFinite(numericValue) && numericValue !== 0) {
-                current = numericValue;
-                break;
-            }
-        }
-        
         return {
             min: Math.round(min * 10) / 10,
             max: Math.round(max * 10) / 10,
@@ -3413,8 +2972,7 @@ class SmartHomeDashboard {
         let startIndex = null;
 
         values.forEach((rawValue, index) => {
-            const numericValue = Number(rawValue);
-            const isMissing = Number.isFinite(numericValue) ? numericValue === 0 : rawValue === 0;
+            const isMissing = rawValue === null || rawValue === undefined || !Number.isFinite(Number(rawValue));
 
             if (isMissing) {
                 if (startIndex === null) {
@@ -3450,56 +3008,22 @@ class SmartHomeDashboard {
     resetChartZoom() {
         if (this.currentChart) {
             this.currentChart.resetZoom();
+            this.updateChartStats(this.fullChartData);
         }
     }
 
-    async handleZoomChange(chart) {
-        if (!chart || !chart.scales.x) return;
-        
-        const xScale = chart.scales.x;
-        const startTime = xScale.min;
-        const endTime = xScale.max;
-        const timeSpan = endTime - startTime;
-        
-        // Определяем оптимальную детализацию для текущего масштаба
-        const optimalGranularity = this.getOptimalGranularity(timeSpan);
-        
-        // Обновляем селект детализации
-        const granularitySelect = document.getElementById('chart-granularity');
-        if (granularitySelect && granularitySelect.value !== optimalGranularity) {
-            granularitySelect.value = optimalGranularity;
-            
-            // Загружаем новые данные с оптимальной детализацией
-            await this.loadZoomedData(startTime, endTime, optimalGranularity);
-        }
-    }
+    // Зум и сдвиг только меняют видимый диапазон: данные графика не трогаем, иначе после
+    // сброса зума пропадает всё за его пределами. Сервер не умеет отдавать произвольный
+    // интервал, поэтому детализацию не меняем — пересчитываем статистику по видимому участку.
+    updateVisibleRangeStats(chart) {
+        const xScale = chart?.scales?.x;
+        if (!xScale || !this.fullChartData?.points) return;
 
-    async loadZoomedData(startTime, endTime, granularity) {
-        try {
-            if (!this.fullChartData?.points || !Array.isArray(this.fullChartData.points)) {
-                return;
-            }
-
-            const filteredPoints = this.fullChartData.points.filter(point => {
-                if (!point || typeof point !== 'object') return false;
-                return point.x >= startTime && point.x <= endTime;
-            });
-
-            if (!this.currentChart || filteredPoints.length === 0) {
-                return;
-            }
-
-            this.currentChart.data.datasets[0].data = filteredPoints;
-            this.currentChart.update('none');
-
-            this.updateChartStats({
-                type: this.currentSensorType,
-                values: filteredPoints.map(point => point.y)
-            });
-
-        } catch (error) {
-            console.error('Ошибка обработки данных зума:', error);
-        }
+        const visible = this.fullChartData.points.filter(point => point.x >= xScale.min && point.x <= xScale.max);
+        this.updateChartStats({
+            type: this.currentSensorType,
+            values: visible.map(point => point.y)
+        });
     }
 
     // Общие настройки графика энергопотребления

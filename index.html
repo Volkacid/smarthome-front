@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Умный Дом - Панель Управления</title>
-    <link rel="stylesheet" href="assets/css/style.css?v=39">
+    <link rel="stylesheet" href="assets/css/style.css?v=40">
     <link rel="stylesheet" href="assets/css/animations.css?v=33">
     <link rel="stylesheet" href="assets/css/toast.css?v=1">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
@@ -267,7 +267,7 @@
     <script src="assets/js/config.js?v=2"></script>
     <script src="assets/js/toast-notifications.js?v=2"></script>
     <script src="assets/js/websocket-client.js?v=4"></script>
-    <script src="assets/js/websocket-handlers.js?v=5"></script>
+    <script src="assets/js/websocket-handlers.js?v=6"></script>
 </head>
 <body>
     <!-- Loading Screen -->
@@ -694,7 +694,14 @@
                             <div class="humidity-control">
                                 <label>Влажность</label>
                                 <div class="humidity-display">
-                                    <span class="humidity-value">--%</span>
+                                    <div class="humidity-current">
+                                        <span class="humidity-label">Текущая</span>
+                                        <span class="humidity-value">--%</span>
+                                    </div>
+                                    <div class="humidity-target">
+                                        <span class="humidity-label">Целевая</span>
+                                        <span class="humidity-target-value">--%</span>
+                                    </div>
                                 </div>
                                 <input type="range" class="humidity-slider" min="30" max="70" value="50">
                             </div>
@@ -1048,6 +1055,6 @@
         </div>
     </div>
 
-    <script src="assets/js/script.js?v=68"></script>
+    <script src="assets/js/script.js?v=69"></script>
 </body>
 </html>

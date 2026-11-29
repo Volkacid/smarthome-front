@@ -73,7 +73,7 @@ class WebSocketDataHandlers {
         console.log('Handling dashboard data:', data);
         
         if (data.climate) {
-            this.updateElement('.climate-overview .climate-item[data-type="temperature"] .climate-value', `${data.climate.temp}°${data.climate.temp_unit}`);
+            this.updateElement('.climate-overview .climate-item[data-type="temperature"] .climate-value', this.formatTemperature(data.climate.temp, data.climate.temp_unit));
             this.updateElement('.climate-overview .climate-item[data-type="humidity"] .climate-value', `${data.climate.humidity}%`);
             this.updateElement('.climate-overview .climate-item[data-type="co2"] .climate-value', `${data.climate.co2} ppm`);
         }
@@ -360,54 +360,19 @@ class WebSocketDataHandlers {
         
         if (data.thermostat) {
             const t = data.thermostat;
-            this.updateElement('#climate-view .temperature-value', `${t.temp_current}°${t.temp_unit}`);
+            this.updateElement('#climate-view .temperature-value', this.formatTemperature(t.temp_current, t.temp_unit));
             this.updateElement('#climate-view .temperature-target-value', `${t.temp_target}°${t.temp_unit}`);
-            
+
             // Update thermostat mode buttons
             // Mode is uint8: 0=auto, 1=cool, 2=dry, 3=heat, 255=disabled
             const modeString = THERMOSTAT_MODES[t.mode] !== undefined ? THERMOSTAT_MODES[t.mode] : 'auto';
             const isDisabled = t.mode === 255;
-            
+
             const thermostatCard = document.querySelector('#climate-view [data-device="thermostat"]');
             if (thermostatCard) {
-                const thermostatToggle = thermostatCard.querySelector('.toggle-btn');
-                const statusIndicator = thermostatCard.querySelector('.status-indicator');
-                const statusText = thermostatCard.querySelector('.device-status span:last-child');
-                
-                if (thermostatToggle) {
-                    thermostatToggle.classList.toggle('off', isDisabled || !t.is_enabled);
-                }
-                
-                if (statusIndicator) {
-                    if (isDisabled || !t.is_enabled) {
-                        statusIndicator.classList.remove('active');
-                        statusIndicator.classList.add('inactive');
-                    } else {
-                        statusIndicator.classList.remove('inactive');
-                        statusIndicator.classList.add('active');
-                    }
-                }
-                
-                if (statusText) {
-                    statusText.textContent = (isDisabled || !t.is_enabled) ? 'Неактивен' : 'Активен';
-                }
-                
-                if (isDisabled || !t.is_enabled) {
-                    thermostatCard.classList.add('device-disabled');
-                } else {
-                    thermostatCard.classList.remove('device-disabled');
-                }
-                
-                if (!isDisabled && t.is_enabled) {
-                    const modeButtons = thermostatCard.querySelectorAll('.mode-btn');
-                    modeButtons.forEach(btn => {
-                        btn.classList.remove('active');
-                        if (btn.dataset.mode === modeString) {
-                            btn.classList.add('active');
-                        }
-                    });
-                }
-                
+                // Тот же путь, что и у кнопки питания: статус, подсветка режима и блокировка контролов
+                window.dashboard?.updateThermostatUI(thermostatCard, !isDisabled && t.is_enabled, modeString);
+
                 const tempSlider = thermostatCard.querySelector('.temperature-slider');
                 if (tempSlider) tempSlider.value = t.temp_target;
                 
@@ -447,34 +412,38 @@ class WebSocketDataHandlers {
             const h = data.humidifier;
             this.updateElement('#climate-view .humidity-value', `${h.humidity_current}%`);
             this.updateElement('#climate-view .humidity-target-value', `${h.humidity_target}%`);
-            
-            const humidifierToggle = document.querySelector('#climate-view [data-device="humidifier"] .toggle-btn');
-            if (humidifierToggle) {
-                humidifierToggle.classList.toggle('off', !h.is_enabled);
+
+            const humidifierCard = document.querySelector('#climate-view [data-device="humidifier"]');
+            if (humidifierCard) {
+                window.dashboard?.updateClimateDeviceUI(humidifierCard, h.is_enabled);
             }
-            
+
+            // serverValue — точка отката для слайдера, команды для которого на сервере нет
             const humiditySlider = document.querySelector('#climate-view .humidity-slider');
-            if (humiditySlider) humiditySlider.value = h.humidity_target;
+            if (humiditySlider) {
+                humiditySlider.value = h.humidity_target;
+                humiditySlider.dataset.serverValue = h.humidity_target;
+            }
         }
-        
+
         if (data.co2) {
             const c = data.co2;
             this.updateElement('#climate-view .co2-value', `${c.level_current} ppm`);
-            this.updateElement('#climate-view .co2-target-value', `${c.level_target} ppm`);
-            
+
             const thresholdDisplay = document.querySelector('#climate-view .threshold-display .threshold-value');
             if (thresholdDisplay) {
                 thresholdDisplay.textContent = `${c.level_target} ppm`;
             }
-            
+
             const thresholdSlider = document.querySelector('#climate-view .threshold-slider');
             if (thresholdSlider) {
                 thresholdSlider.value = c.level_target;
+                thresholdSlider.dataset.serverValue = c.level_target;
             }
-            
-            const co2Toggle = document.querySelector('#climate-view [data-device="co2-sensor"] .toggle-btn');
-            if (co2Toggle) {
-                co2Toggle.classList.toggle('off', !c.is_enabled);
+
+            const co2Card = document.querySelector('#climate-view [data-device="co2-sensor"]');
+            if (co2Card) {
+                window.dashboard?.updateClimateDeviceUI(co2Card, c.is_enabled);
             }
             
             const co2State = window.dashboard?.devices?.climate?.['co2-sensor'];
@@ -838,12 +807,12 @@ class WebSocketDataHandlers {
 
     updateCurrentWeather(current, tempUnit = 'C') {
         this.updateElement('#weather-view .weather-location span', current.location_name);
-        
+
         const tempElement = document.querySelector('#weather-view .temp-value');
         console.log('Temperature element found:', tempElement);
-        
+
         if (tempElement) {
-            tempElement.textContent = `${current.temp_current}°${tempUnit}`;
+            tempElement.textContent = this.formatTemperature(current.temp_current, tempUnit);
             console.log('Updated temperature to:', tempElement.textContent);
         } else {
             // Fallback: try to find by ID
@@ -1034,6 +1003,11 @@ class WebSocketDataHandlers {
         }
     }
 
+    // float32 с сервера приходит как 22.333334 — показываем один знак после запятой
+    formatTemperature(value, unit) {
+        return `${Math.round(Number(value) * 10) / 10}°${unit}`;
+    }
+
     // Сервер отдаёт яркость байтом 0-255, интерфейс работает в процентах
     brightnessToPercent(raw) {
         const num = Number(raw);
@@ -1063,7 +1037,7 @@ class WebSocketDataHandlers {
     }
 
     updateQuickActions(actions) {
-        const container = document.querySelector('.quick-actions');
+        const container = document.querySelector('.quick-actions .quick-action-buttons');
         if (!container) return;
         
         container.innerHTML = '';

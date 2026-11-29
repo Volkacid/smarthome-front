@@ -923,14 +923,14 @@ body {
     margin-bottom: 1rem;
 }
 
-.temperature-display {
+.temperature-display, .humidity-display {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 1rem;
 }
 
-.temperature-current, .temperature-target {
+.temperature-current, .temperature-target, .humidity-current, .humidity-target {
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -938,7 +938,7 @@ body {
     gap: 0.25rem;
 }
 
-.temperature-label {
+.temperature-label, .humidity-label {
     font-size: 0.8rem;
     color: #666;
     font-weight: 500;
@@ -949,7 +949,7 @@ body {
     font-weight: 700;
 }
 
-.temperature-target-value {
+.temperature-target-value, .humidity-target-value {
     font-size: 1.8rem;
     font-weight: 600;
     color: #4caf50;
@@ -2947,6 +2947,7 @@ body {
 [data-theme="dark"] .humidity-value,
 [data-theme="dark"] .co2-value,
 [data-theme="dark"] .temperature-target-value,
+[data-theme="dark"] .humidity-target-value,
 [data-theme="dark"] .threshold-value,
 [data-theme="dark"] .brightness-value,
 [data-theme="dark"] .day-high,
@@ -4301,6 +4302,7 @@ body {
 [data-theme="dark"] .energy-card h3,
 [data-theme="dark"] .network-stat-label,
 [data-theme="dark"] .temperature-label,
+[data-theme="dark"] .humidity-label,
 [data-theme="dark"] .co2-labels,
 [data-theme="dark"] .threshold-display,
 [data-theme="dark"] .hour-time,
