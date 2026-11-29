@@ -2,6 +2,10 @@
 const SLIDER_DEBOUNCE_MS = 400;
 const TEMPERATURE_DEBOUNCE_MS = 500;
 
+// Страницы с текущими показаниями, которые обновляются, пока открыты
+const POLLED_VIEWS = new Set(['dashboard', 'climate']);
+const PAGE_POLL_INTERVAL_MS = 30000;
+
 // Заголовки страниц — единый источник для showPage() и switchView()
 const PAGE_TITLES = {
     dashboard: 'Дашборд',
@@ -141,10 +145,8 @@ class ConnectionManager {
         this.isDataLoaded = true;
         this.updateLoadingState(this.loadingStates.LOADING, 'Загрузка панели', 'Инициализация интерфейса...', 90);
 
-        // Снимаем подписки предыдущего экземпляра: teardown внутри нового
-        // чистит только его собственный реестр
-        window.dashboard?.teardownEventListeners();
-        window.dashboard?.destroyAllCharts();
+        // Новый экземпляр чистит только собственные подписки и таймеры
+        window.dashboard?.destroy();
 
         window.dashboard = new SmartHomeDashboard();
         window.notificationsSystem = new NotificationsSystem();
@@ -388,6 +390,9 @@ class SmartHomeDashboard {
         this.boundListeners = [];
         // Отложенные отправки со слайдеров, ключ вида 'brightness:<roomId>'
         this.sliderTimers = new Map();
+        this.pagePollTimer = null;
+        // Растёт с каждой командой: ответ опроса, запрошенный до команды, уже устарел
+        this.commandSeq = 0;
         this.paletteStorageKey = 'lightingRoomPaletteColors';
         this.roomPaletteColors = this.loadRoomPaletteColors();
         
@@ -722,6 +727,12 @@ class SmartHomeDashboard {
             target.removeEventListener(type, handler, options);
         });
         this.boundListeners = [];
+    }
+
+    destroy() {
+        this.stopPagePoll();
+        this.teardownEventListeners();
+        this.destroyAllCharts();
     }
 
     // Только уникальные узлы, которые не пересоздаются при обновлении данных.
@@ -1125,7 +1136,47 @@ class SmartHomeDashboard {
                 this.updateCO2Labels();
                 this.updateThresholdLabelPosition();
             }
+
+            this.schedulePagePoll(view);
         }
+    }
+
+    schedulePagePoll(view) {
+        this.stopPagePoll();
+        if (!POLLED_VIEWS.has(view)) return;
+
+        this.pagePollTimer = setTimeout(() => this.pollPage(view), PAGE_POLL_INTERVAL_MS);
+    }
+
+    stopPagePoll() {
+        clearTimeout(this.pagePollTimer);
+        this.pagePollTimer = null;
+    }
+
+    async pollPage(view) {
+        const client = window.connectionManager?.wsClient;
+        const commandSeq = this.commandSeq;
+
+        if (!document.hidden && client?.isConnected && !this.isUserAdjusting()) {
+            try {
+                const pageData = await client.requestPage(view);
+                // Пока шёл запрос, пользователь мог уйти со страницы или что-то поменять
+                const isStale = window.dashboard !== this || this.currentView !== view
+                    || this.commandSeq !== commandSeq || this.isUserAdjusting();
+                if (!isStale) this.updatePageData(view, pageData.message);
+            } catch (error) {
+                console.warn(`Page poll failed for ${view}:`, error.message);
+            }
+        }
+
+        if (window.dashboard === this && this.currentView === view) {
+            this.schedulePagePoll(view);
+        }
+    }
+
+    // Свежие данные с сервера перебили бы значение, которое пользователь сейчас выставляет
+    isUserAdjusting() {
+        return this.sliderTimers.size > 0 || !!document.querySelector('input[type="range"]:active');
     }
 
     switchView(view) {
@@ -1133,8 +1184,9 @@ class SmartHomeDashboard {
             console.log('Skipping switchView during initialization');
             return;
         }
-        
+
         console.log('switchView called with view:', view);
+        this.stopPagePoll();
         
         if (window.showPageLoading) {
             window.showPageLoading('Загрузка страницы...');
@@ -1515,6 +1567,7 @@ class SmartHomeDashboard {
 
         const message = { type, message: payload };
         console.log('Sending command:', message);
+        this.commandSeq++;
 
         try {
             const response = await window.connectionManager.wsClient.sendAndWait(message, 'response_status_msg');
