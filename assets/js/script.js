@@ -10,6 +10,11 @@ const PAGE_POLL_INTERVAL_MS = 30000;
 const CO2_DEFAULT_THRESHOLD_PPM = 800;
 const CO2_ALERT_SHOWN_KEY = 'co2AlertShown';
 
+// Паузы между попытками подключения; после последней повторяется она же
+const RECONNECT_DELAYS_MS = [1000, 2000, 5000, 10000, 15000];
+// Сколько ждать ответа на проверочный запрос, когда страница снова на экране
+const CONNECTION_CHECK_TIMEOUT_MS = 4000;
+
 // Заголовки страниц — единый источник для showPage() и switchView()
 const PAGE_TITLES = {
     dashboard: 'Дашборд',
@@ -28,13 +33,14 @@ class ConnectionManager {
     constructor() {
         this.wsClient = null;
         this.reconnectAttempts = 0;
-        this.maxReconnectAttempts = 5;
-        this.reconnectInterval = 15000; // 15 seconds
-        this.connectionTimeout = 10000;
+        this.reconnectTimer = null;
         this.isConnected = false;
+        this.isConnecting = false;
+        this.connectStartedAt = 0;
+        this.hiddenAt = 0;
+        this.isCheckingConnection = false;
+        // До первой загрузки данных состояние показывает экран загрузки, после — только значок в шапке
         this.isDataLoaded = false;
-        this.isManualRetry = false; // Flag for manual retry button
-        this.isReconnecting = false; // Flag to prevent multiple simultaneous reconnection attempts
         this.loadingScreen = document.getElementById('loading-screen');
         this.appContainer = document.getElementById('app-container');
         this.connectionStatus = document.getElementById('connection-status');
@@ -45,8 +51,7 @@ class ConnectionManager {
             CONNECTING: 'connecting',
             WAITING: 'waiting', 
             LOADING: 'loading',
-            ERROR: 'error',
-            SUCCESS: 'success'
+            ERROR: 'error'
         };
         
         this.init();
@@ -65,77 +70,98 @@ class ConnectionManager {
     }
 
     setupEventListeners() {
-        const retryBtn = document.getElementById('retry-connection');
-        if (retryBtn) {
-            retryBtn.addEventListener('click', () => {
-                this.startConnection();
-            });
+        document.getElementById('retry-connection')?.addEventListener('click', () => this.reconnectNow());
+
+        // iOS замораживает свёрнутую страницу: сокет умирает, но узнаём об этом не сразу,
+        // а таймер повтора досиживает своё уже после разворачивания. Поэтому связь
+        // проверяется, как только страница снова на экране или вернулась сеть
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                this.hiddenAt = Date.now();
+            } else {
+                this.checkConnection();
+            }
+        });
+        window.addEventListener('pageshow', (e) => {
+            if (e.persisted) this.checkConnection();
+        });
+        window.addEventListener('online', () => this.checkConnection());
+    }
+
+    // Новая попытка всегда заменяет предыдущую: старый клиент отвязывается молча
+    async startConnection() {
+        clearTimeout(this.reconnectTimer);
+        this.wsClient?.disconnect();
+
+        const client = new WebSocketClient();
+        this.wsClient = client;
+        this.isConnected = false;
+        this.isConnecting = true;
+        this.connectStartedAt = Date.now();
+
+        if (this.isDataLoaded) {
+            this.showConnectionStatus('connecting', 'Подключение...');
+        } else {
+            this.hideRetryButton();
+            this.updateLoadingState(this.loadingStates.CONNECTING, 'Подключение к серверу', 'Установка соединения...', 0);
+        }
+
+        try {
+            await client.connect();
+            if (client === this.wsClient) this.onConnectionSuccess();
+        } catch (error) {
+            console.error('WebSocket connection failed:', error);
+            if (client === this.wsClient) this.onConnectionError(`Ошибка подключения: ${error.message || error}`);
+        } finally {
+            if (client === this.wsClient) this.isConnecting = false;
         }
     }
 
-    async startConnection() {
-        if (this.isReconnecting) {
-            console.log('Reconnection already in progress, skipping duplicate attempt');
+    reconnectNow() {
+        this.reconnectAttempts = 0;
+        this.startConnection();
+    }
+
+    async checkConnection() {
+        if (!this.isConnected) {
+            // Попытка, начатая до сворачивания, на iOS может висеть до таймаута подключения
+            const isStaleAttempt = this.connectStartedAt < this.hiddenAt;
+            if (!this.isConnecting || isStaleAttempt) this.reconnectNow();
             return;
         }
-        
-        if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-            this.reconnectAttempts = 0;
-            this.isManualRetry = true;
-        }
-        
-        this.isReconnecting = true;
-        
-        if (this.wsClient) {
-            console.log('Closing old WebSocket connection before creating new one');
-            this.wsClient.disconnect();
-            this.wsClient = null;
-        }
-        
-        this.updateLoadingState(this.loadingStates.CONNECTING, 'Подключение к серверу', 'Установка соединения...', 0);
-        this.showConnectionStatus('connecting', 'Подключение...');
-        
-        try {
-            this.wsClient = new WebSocketClient();
-            
-            await this.wsClient.connect();
-            this.onConnectionSuccess();
-            
-        } catch (error) {
-            console.error('WebSocket connection failed:', error);
-            this.onConnectionError(`Ошибка подключения: ${error.message}`);
-        }
+
+        // Первая загрузка ещё идёт — её запрос сам покажет, жива ли связь
+        if (!this.isDataLoaded || this.isCheckingConnection) return;
+
+        // Сокет может числиться открытым, хотя связи давно нет. Проверяем делом:
+        // запрос текущей страницы заодно обновит данные: пока вкладка была скрыта, опрос стоял
+        this.isCheckingConnection = true;
+        const client = this.wsClient;
+        const isAlive = await window.dashboard.refreshPage(window.dashboard.currentView, CONNECTION_CHECK_TIMEOUT_MS);
+        this.isCheckingConnection = false;
+
+        if (!isAlive && client === this.wsClient) this.reconnectNow();
     }
 
     onConnectionSuccess() {
         this.isConnected = true;
-        this.isReconnecting = false; // Reset reconnecting flag on success
-        this.reconnectAttempts = 0; // Reset attempts counter on success
-        this.isManualRetry = false; // Reset manual retry flag
-        this.updateLoadingState(this.loadingStates.WAITING, 'Ожидание данных', 'Получение данных с сервера...', 30);
+        this.reconnectAttempts = 0;
         this.showConnectionStatus('connected', 'Подключено');
-        
-        // Wait for join_msg before requesting any page data
-        // requestInitialData() will be called after join_msg is received
+
+        // Данные запрашиваются после join_msg — в handleJoinMessage
+        if (!this.isDataLoaded) {
+            this.updateLoadingState(this.loadingStates.WAITING, 'Ожидание данных', 'Получение данных с сервера...', 30);
+        }
     }
 
     async requestInitialData() {
         const client = this.wsClient;
+        const savedView = localStorage.getItem('currentView') || 'dashboard';
+        this.updateLoadingState(this.loadingStates.LOADING, 'Загрузка данных', `Получение данных ${savedView}...`, 60);
+
         try {
-            const savedView = localStorage.getItem('currentView') || 'dashboard';
-
-            this.updateLoadingState(this.loadingStates.LOADING, 'Загрузка данных', `Получение данных ${savedView}...`, 60);
-
-            // Страница запрашивается ровно один раз, дальше данные передаются по цепочке
-            const pageData = await this.wsClient.requestPage(savedView);
-            console.log(`${savedView} data received:`, pageData);
-
-            this.updateProgress(100, 'Завершение инициализации...');
-
-            setTimeout(() => {
-                this.onDataLoaded(savedView, pageData);
-            }, 500);
-
+            const pageData = await client.requestPage(savedView);
+            if (client === this.wsClient) this.onDataLoaded(savedView, pageData);
         } catch (error) {
             console.error('Failed to load initial data:', error);
             // Разрыв соединения уже обработан в handleWebSocketDisconnection
@@ -145,58 +171,35 @@ class ConnectionManager {
         }
     }
 
-    async onDataLoaded(savedView, pageData) {
+    // Дашборд создаётся один раз: переподключения его не пересоздают
+    onDataLoaded(savedView, pageData) {
         this.isDataLoaded = true;
-        this.updateLoadingState(this.loadingStates.LOADING, 'Загрузка панели', 'Инициализация интерфейса...', 90);
-
-        // Новый экземпляр чистит только собственные подписки и таймеры
-        window.dashboard?.destroy();
 
         window.dashboard = new SmartHomeDashboard();
         window.notificationsSystem = new NotificationsSystem();
 
         window.dashboard.showPage(savedView);
-
-        // Ждём отрисовки DOM перед наполнением страницы
-        await new Promise(resolve => setTimeout(resolve, 200));
-
         window.dashboard.updatePageData(savedView, pageData?.message);
         window.dashboard.isInitializing = false;
-        window.dashboard.currentView = savedView;
 
-        this.updateLoadingState(this.loadingStates.SUCCESS, 'Готово!', 'Панель управления загружена', 100);
-
-        setTimeout(() => {
-            this.hideLoadingScreen();
-        }, 1000);
+        this.hideLoadingScreen();
     }
 
     onConnectionError(errorMessage) {
         this.isConnected = false;
+        const delay = RECONNECT_DELAYS_MS[Math.min(this.reconnectAttempts, RECONNECT_DELAYS_MS.length - 1)];
         this.reconnectAttempts++;
-        
-        this.updateLoadingState(this.loadingStates.ERROR, 'Ошибка подключения', errorMessage, 0);
-        this.showConnectionStatus('error', 'Ошибка подключения');
-        
-        // Show retry button only after all automatic attempts are exhausted
-        if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-            this.showRetryButton();
-            this.isReconnecting = false; // Reset flag when all attempts are exhausted
+
+        if (this.isDataLoaded) {
+            // Приложение уже на экране — не перекрываем его, состояние видно в шапке
+            this.showConnectionStatus('error', 'Нет связи');
         } else {
-            this.hideRetryButton();
+            this.updateLoadingState(this.loadingStates.ERROR, 'Ошибка подключения',
+                `${errorMessage}. Повтор через ${delay / 1000} с`, 0);
+            this.showRetryButton();
         }
-        
-        if (this.reconnectAttempts < this.maxReconnectAttempts) {
-            console.log(`Попытка переподключения ${this.reconnectAttempts}/${this.maxReconnectAttempts} через ${this.reconnectInterval/1000} секунд`);
-            
-            this.showReconnectionMessage();
-            
-            this.isReconnecting = false;
-            
-            setTimeout(() => {
-                this.startConnection();
-            }, this.reconnectInterval);
-        }
+
+        this.reconnectTimer = setTimeout(() => this.startConnection(), delay);
     }
 
     handleJoinMessage(data) {
@@ -213,8 +216,13 @@ class ConnectionManager {
         if (data.unread_notifications !== undefined) {
             this.updateNotificationBadge(data.unread_notifications);
         }
-        
-        this.requestInitialData();
+
+        if (this.isDataLoaded) {
+            // Тихое переподключение: интерфейс остаётся как есть, обновляется только текущая страница
+            window.dashboard.refreshPage(window.dashboard.currentView);
+        } else {
+            this.requestInitialData();
+        }
     }
 
     updateUserInfo(user) {
@@ -260,23 +268,10 @@ class ConnectionManager {
 
     handleWebSocketDisconnection(event) {
         console.log('WebSocket disconnected:', event);
-        this.isConnected = false;
-        
-        // Уничтожаем все графики при разрыве соединения
-        if (window.dashboard && typeof window.dashboard.destroyAllCharts === 'function') {
-            window.dashboard.destroyAllCharts();
-        }
-        
+
         // Сюда приходят только разрывы текущего соединения: свои закрытия
         // WebSocketClient.disconnect() не сообщает, поэтому переподключаемся при любом коде
         this.onConnectionError('Соединение потеряно');
-    }
-
-    showReconnectionMessage() {
-        const messageEl = document.getElementById('loading-message');
-        if (messageEl) {
-            messageEl.innerHTML = 'Попытка присоединения<span class="loading-dots">...</span>';
-        }
     }
 
     updateLoadingState(state, title, message, progress) {
@@ -331,12 +326,6 @@ class ConnectionManager {
         }
         if (this.connectionText) {
             this.connectionText.textContent = text;
-        }
-    }
-
-    hideConnectionStatus() {
-        if (this.connectionStatus) {
-            this.connectionStatus.style.display = 'none';
         }
     }
 
@@ -731,12 +720,6 @@ class SmartHomeDashboard {
             target.removeEventListener(type, handler, options);
         });
         this.boundListeners = [];
-    }
-
-    destroy() {
-        this.stopPagePoll();
-        this.teardownEventListeners();
-        this.destroyAllCharts();
     }
 
     // Только уникальные узлы, которые не пересоздаются при обновлении данных.
@@ -1158,23 +1141,29 @@ class SmartHomeDashboard {
     }
 
     async pollPage(view) {
-        const client = window.connectionManager?.wsClient;
-        const commandSeq = this.commandSeq;
-
-        if (!document.hidden && client?.isConnected && !this.isUserAdjusting()) {
-            try {
-                const pageData = await client.requestPage(view);
-                // Пока шёл запрос, пользователь мог уйти со страницы или что-то поменять
-                const isStale = window.dashboard !== this || this.currentView !== view
-                    || this.commandSeq !== commandSeq || this.isUserAdjusting();
-                if (!isStale) this.updatePageData(view, pageData.message);
-            } catch (error) {
-                console.warn(`Page poll failed for ${view}:`, error.message);
-            }
+        if (!document.hidden && !this.isUserAdjusting()) {
+            await this.refreshPage(view);
         }
 
-        if (window.dashboard === this && this.currentView === view) {
-            this.schedulePagePoll(view);
+        if (this.currentView === view) this.schedulePagePoll(view);
+    }
+
+    // Тихо перезапрашивает страницу: без лоадера и ошибок на экране.
+    // Возвращает false, если ответа от сервера не дождались
+    async refreshPage(view, timeoutMs) {
+        const client = window.connectionManager?.wsClient;
+        if (!client?.isConnected) return false;
+
+        const commandSeq = this.commandSeq;
+        try {
+            const pageData = await client.requestPage(view, timeoutMs);
+            // Пока шёл запрос, пользователь мог уйти со страницы или что-то поменять
+            const isStale = this.currentView !== view || this.commandSeq !== commandSeq || this.isUserAdjusting();
+            if (!isStale) this.updatePageData(view, pageData.message);
+            return true;
+        } catch (error) {
+            console.warn(`Page refresh failed for ${view}:`, error.message);
+            return false;
         }
     }
 
@@ -1228,14 +1217,9 @@ class SmartHomeDashboard {
                     }
                 });
         } else {
-            setTimeout(() => {
-                if (this.requestedView !== view) return;
-                this.showPage(view);
-
-                if (window.hidePageLoading) {
-                    window.hidePageLoading();
-                }
-            }, 500);
+            // Без связи показываем страницу как есть; данные подтянутся после переподключения
+            this.showPage(view);
+            window.hidePageLoading?.();
         }
 
         // Активный пункт меню и заголовок выставляет showPage()

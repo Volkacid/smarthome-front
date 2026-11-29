@@ -243,7 +243,7 @@ class WebSocketClient {
     }
 
     // Общая обвязка запроса: отправка, регистрация ожидания, таймаут
-    trackRequest(requestId, message, extra) {
+    trackRequest(requestId, message, extra, timeoutMs = this.requestTimeout) {
         return new Promise((resolve, reject) => {
             const request = Object.assign({ resolve, reject }, extra);
             this.pendingRequests.set(requestId, request);
@@ -257,10 +257,10 @@ class WebSocketClient {
             request.timeoutId = setTimeout(() => {
                 if (this.pendingRequests.has(requestId)) {
                     this.pendingRequests.delete(requestId);
-                    console.error(`Request ${requestId} timed out after ${this.requestTimeout} ms`);
+                    console.error(`Request ${requestId} timed out after ${timeoutMs} ms`);
                     reject(new Error('Request timeout'));
                 }
-            }, this.requestTimeout);
+            }, timeoutMs);
         });
     }
 
@@ -280,7 +280,7 @@ class WebSocketClient {
         });
     }
 
-    requestPage(pageId) {
+    requestPage(pageId, timeoutMs) {
         const requestId = ++this.requestId;
         const serverPageId = PAGE_ID_TO_SERVER[pageId] || pageId;
 
@@ -292,7 +292,7 @@ class WebSocketClient {
             request_id: requestId
         };
 
-        return this.trackRequest(requestId, message, { pageId: serverPageId });
+        return this.trackRequest(requestId, message, { pageId: serverPageId }, timeoutMs);
     }
 
     sendAndWait(message, expectedResponseType) {
