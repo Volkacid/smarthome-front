@@ -76,6 +76,7 @@ class WebSocketDataHandlers {
             this.updateElement('.climate-overview .climate-item[data-type="temperature"] .climate-value', this.formatTemperature(data.climate.temp, data.climate.temp_unit));
             this.updateElement('.climate-overview .climate-item[data-type="humidity"] .climate-value', `${data.climate.humidity}%`);
             this.updateElement('.climate-overview .climate-item[data-type="co2"] .climate-value', `${data.climate.co2} ppm`);
+            window.co2Alert?.check(data.climate.co2);
         }
         
         if (data.energy) {
@@ -429,6 +430,8 @@ class WebSocketDataHandlers {
         if (data.co2) {
             const c = data.co2;
             this.updateElement('#climate-view .co2-value', `${c.level_current} ppm`);
+            window.co2Alert?.setThreshold(c.level_target);
+            window.co2Alert?.check(c.level_current);
 
             const thresholdDisplay = document.querySelector('#climate-view .threshold-display .threshold-value');
             if (thresholdDisplay) {

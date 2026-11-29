@@ -6,6 +6,10 @@ const TEMPERATURE_DEBOUNCE_MS = 500;
 const POLLED_VIEWS = new Set(['dashboard', 'climate']);
 const PAGE_POLL_INTERVAL_MS = 30000;
 
+// Порог CO2 до первого ответа страницы климата — сервер по умолчанию отдаёт тот же
+const CO2_DEFAULT_THRESHOLD_PPM = 800;
+const CO2_ALERT_SHOWN_KEY = 'co2AlertShown';
+
 // Заголовки страниц — единый источник для showPage() и switchView()
 const PAGE_TITLES = {
     dashboard: 'Дашборд',
@@ -3267,6 +3271,37 @@ class SmartHomeDashboard {
     }
 }
 
+// Предупреждение о превышении CO2 — одно на сессию вкладки. Флаг в sessionStorage
+// переживает перезагрузку и переподключение, закрытие вкладки его сбрасывает
+class CO2Alert {
+    constructor() {
+        this.threshold = CO2_DEFAULT_THRESHOLD_PPM;
+    }
+
+    setThreshold(ppm) {
+        if (Number(ppm) > 0) this.threshold = Number(ppm);
+    }
+
+    check(level) {
+        const ppm = Number(level);
+        const exceeded = ppm > this.threshold;
+        if (!exceeded || sessionStorage.getItem(CO2_ALERT_SHOWN_KEY)) return;
+
+        const toast = window.toastSystem?.warning(
+            `Уровень CO₂ ${ppm} ppm — выше порога ${this.threshold} ppm. Проветрите помещение`, 0);
+        if (!toast) return;
+
+        sessionStorage.setItem(CO2_ALERT_SHOWN_KEY, '1');
+
+        // Заголовок напоминает о тревоге и из соседней вкладки, пока предупреждение не закрыто
+        const originalTitle = document.title;
+        document.title = `⚠ CO₂ ${ppm} ppm — ${originalTitle}`;
+        toast.querySelector('.toast-close')?.addEventListener('click', () => {
+            document.title = originalTitle;
+        });
+    }
+}
+
 class NotificationsSystem {
     constructor() {
         this.notifications = [];
@@ -3457,6 +3492,10 @@ window.hidePageLoading = () => {
 const initializeSmartHomeApp = () => {
     if (!window.wsDataHandlers) {
         window.wsDataHandlers = new WebSocketDataHandlers();
+    }
+
+    if (!window.co2Alert) {
+        window.co2Alert = new CO2Alert();
     }
 
     if (!window.connectionManager) {

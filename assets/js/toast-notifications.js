@@ -82,6 +82,7 @@ class ToastNotificationSystem {
         this.handleOverflow();
         
         this.toasts.push({ id: toastId, element: toast });
+        return toast;
     }
 
     dismissToast(toastId) {
@@ -129,23 +130,23 @@ class ToastNotificationSystem {
 
     // Convenience methods
     success(message, duration) {
-        this.show(message, 'success', duration);
+        return this.show(message, 'success', duration);
     }
 
     error(message, duration) {
-        this.show(message, 'error', duration);
+        return this.show(message, 'error', duration);
     }
 
     warning(message, duration) {
-        this.show(message, 'warning', duration);
+        return this.show(message, 'warning', duration);
     }
 
     info(message, duration) {
-        this.show(message, 'info', duration);
+        return this.show(message, 'info', duration);
     }
 
     loading(message, duration = 0) {
-        this.show(message, 'loading', duration);
+        return this.show(message, 'loading', duration);
     }
 
     // Dismiss loading toast
