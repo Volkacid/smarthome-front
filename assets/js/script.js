@@ -766,6 +766,8 @@ class SmartHomeDashboard {
         const menuItem = e.target.closest('.menu-item');
         if (menuItem) {
             e.preventDefault();
+            // На мобильном меню выезжает поверх страницы; на десктопе класс open ни на что не влияет
+            document.querySelector('.sidebar')?.classList.remove('open');
             this.switchView(menuItem.dataset.view);
             return;
         }
