@@ -757,9 +757,10 @@ class WebSocketDataHandlers {
         const incoming = Array.isArray(data?.notifications) ? data.notifications : [];
 
         // Единственная точка отрисовки — NotificationsSystem.renderNotifications().
-        // occurredAt держим в миллисекундах: так же, как читают markAsRead/dismissNotification.
-        window.notificationsSystem.notifications = incoming.map(notif => ({
-            id: `${notif.occurred_at}-${notif.device_id || ''}`,
+        // Своего id у уведомления нет, а время совпадает с точностью до секунды —
+        // поэтому в id входит порядковый номер.
+        window.notificationsSystem.notifications = incoming.map((notif, index) => ({
+            id: `${notif.occurred_at}-${index}`,
             type: notif.type || 'Уведомление',
             message: notif.message,
             severity: typeof notif.severity === 'number' ? notif.severity : 4,

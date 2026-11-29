@@ -154,29 +154,31 @@ class WebSocketClient {
             try {
                 const wsUrl = this.buildWebSocketUrl();
                 console.log('Connecting to WebSocket:', wsUrl);
-                
-                this.ws = new WebSocket(wsUrl);
-                
+
+                const ws = new WebSocket(wsUrl);
+                this.ws = ws;
+                let opened = false;
+
                 // Set connection timeout (extended for iOS Safari)
                 const watchdogTimeout = this.getConnectionWatchdogTimeout();
                 const timeout = setTimeout(() => {
-                    if (this.ws.readyState === WebSocket.CONNECTING) {
-                        this.ws.close();
-                        reject(new Error('Connection timeout'));
+                    if (ws.readyState === WebSocket.CONNECTING) {
+                        ws.close();
+                        reject(new Error('Таймаут подключения'));
                     }
                 }, watchdogTimeout);
 
-                this.ws.onopen = () => {
+                ws.onopen = () => {
                     clearTimeout(timeout);
+                    opened = true;
                     console.log('WebSocket connected');
                     this.isConnected = true;
                     this.lastMessageTime = Date.now();
                     this.startPingPongMonitoring();
                     resolve();
-                    
                 };
 
-                this.ws.onmessage = (event) => {
+                ws.onmessage = (event) => {
                     this.lastMessageTime = Date.now();
                     
                     try {
@@ -190,18 +192,25 @@ class WebSocketClient {
                     }
                 };
 
-                this.ws.onclose = (event) => {
+                ws.onclose = (event) => {
                     clearTimeout(timeout);
                     this.stopPingPongMonitoring();
                     console.log('WebSocket closed:', event.code, event.reason);
                     this.isConnected = false;
+                    this.rejectPendingRequests(new Error('Соединение потеряно'));
+
+                    // Неудачная попытка подключения уходит в reject — ConnectionManager
+                    // не должен получить её второй раз как разрыв соединения
+                    if (!opened) {
+                        reject(new Error('Сервер недоступен'));
+                        return;
+                    }
                     this.handleDisconnection(event);
                 };
 
-                this.ws.onerror = (error) => {
-                    clearTimeout(timeout);
+                // За ошибкой всегда следует close, обработка там
+                ws.onerror = (error) => {
                     console.error('WebSocket error:', error);
-                    reject(error);
                 };
 
             } catch (error) {
@@ -262,6 +271,13 @@ class WebSocketClient {
             clearTimeout(request.timeoutId);
         }
         settle();
+    }
+
+    // После разрыва ответов уже не будет — не держим запросы до таймаута
+    rejectPendingRequests(error) {
+        this.pendingRequests.forEach((request, requestId) => {
+            this.settleRequest(requestId, request, () => request.reject(error));
+        });
     }
 
     requestPage(pageId) {
@@ -383,10 +399,15 @@ class WebSocketClient {
     disconnect() {
         this.stopPingPongMonitoring();
         if (this.ws) {
-            this.ws.close();
+            // Отвязываемся до close(): иначе onclose этого сокета придёт в ConnectionManager
+            // как разрыв уже нового соединения и запустит ещё одно переподключение
+            const ws = this.ws;
+            ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+            ws.close();
             this.ws = null;
         }
         this.isConnected = false;
+        this.rejectPendingRequests(new Error('Соединение закрыто'));
     }
 
     addMessageHandler(type, handler) {

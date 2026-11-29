@@ -112,6 +112,7 @@ class ConnectionManager {
     }
 
     async requestInitialData() {
+        const client = this.wsClient;
         try {
             const savedView = localStorage.getItem('currentView') || 'dashboard';
 
@@ -129,7 +130,10 @@ class ConnectionManager {
 
         } catch (error) {
             console.error('Failed to load initial data:', error);
-            this.onConnectionError('Ошибка загрузки данных');
+            // Разрыв соединения уже обработан в handleWebSocketDisconnection
+            if (client === this.wsClient && client.isConnected) {
+                this.onConnectionError('Ошибка загрузки данных');
+            }
         }
     }
 
@@ -144,13 +148,6 @@ class ConnectionManager {
 
         window.dashboard = new SmartHomeDashboard();
         window.notificationsSystem = new NotificationsSystem();
-
-        document.querySelectorAll('.view-container').forEach(container => {
-            container.style.display = 'none';
-        });
-        document.querySelectorAll('.page').forEach(page => {
-            page.style.display = 'none';
-        });
 
         window.dashboard.showPage(savedView);
 
@@ -264,9 +261,9 @@ class ConnectionManager {
             window.dashboard.destroyAllCharts();
         }
         
-        if (event.code !== 1000) { // Not a normal closure
-            this.onConnectionError('Соединение потеряно');
-        }
+        // Сюда приходят только разрывы текущего соединения: свои закрытия
+        // WebSocketClient.disconnect() не сообщает, поэтому переподключаемся при любом коде
+        this.onConnectionError('Соединение потеряно');
     }
 
     showReconnectionMessage() {
@@ -499,7 +496,7 @@ class SmartHomeDashboard {
         this.applySidebarState();
         this.updateTime();
         this.initializeDeviceGrid();
-        this.initEnergyCharts();
+        this.initEnergyPageChart();
     }
 
     // Chart.js рисует на canvas и не понимает var(--...), поэтому
@@ -823,11 +820,17 @@ class SmartHomeDashboard {
         this.on(document.getElementById('charts-modal'), 'click', (e) => {
             if (e.target.id === 'charts-modal') this.closeChartsModal();
         });
+        this.on(document.getElementById('energy-charts-modal-close'), 'click', () => this.closeEnergyModal());
+        this.on(document.getElementById('energy-charts-modal'), 'click', (e) => {
+            if (e.target.id === 'energy-charts-modal') this.closeEnergyModal();
+        });
 
         this.on(document.getElementById('refresh-chart'), 'click', () => this.reloadSensorChart());
         this.on(document.getElementById('reset-zoom'), 'click', () => this.resetChartZoom());
         this.on(document.getElementById('chart-timeframe'), 'change', () => this.reloadSensorChart());
         this.on(document.getElementById('chart-granularity'), 'change', () => this.reloadSensorChart());
+        this.on(document.getElementById('refresh-energy-page-chart'), 'click', () => this.refreshEnergyPageChart());
+        this.on(document.getElementById('energy-page-timeframe'), 'change', () => this.refreshEnergyPageChart());
 
         this.on(document.querySelector('.network-stat-item.online'), 'click',
             () => this.showDevicesModal('online'));
@@ -847,11 +850,18 @@ class SmartHomeDashboard {
             return;
         }
 
+        if (e.target.closest('#notifications-view')) {
+            return void window.notificationsSystem?.handlePageClick(e);
+        }
+
         const quickBtn = e.target.closest('.quick-btn');
         if (quickBtn) return this.handleQuickAction(quickBtn.dataset.action);
 
         const climateItem = e.target.closest('.clickable-climate');
         if (climateItem) return void this.showSensorsModal(climateItem.dataset.type);
+
+        const energyItem = e.target.closest('.clickable-energy');
+        if (energyItem) return void this.openEnergyChart(energyItem.dataset.type);
 
         const colorOption = e.target.closest('.color-option');
         if (colorOption) return void this.onColorOptionClick(colorOption);
@@ -1168,9 +1178,16 @@ class SmartHomeDashboard {
         this.sendThermostatTemperatureMessage(slider.value);
     }
 
+    hideAllViews() {
+        document.querySelectorAll('.view-container, .page').forEach(el => {
+            el.style.display = 'none';
+        });
+    }
+
     showPage(view) {
         const viewElement = document.getElementById(`${view}-view`) || document.getElementById(`${view}-page`);
         if (viewElement) {
+            this.hideAllViews();
             viewElement.style.display = 'block';
             
             document.querySelectorAll('.menu-item').forEach(item => {
@@ -1183,10 +1200,6 @@ class SmartHomeDashboard {
                 pageTitle.textContent = PAGE_TITLES[view] || 'Панель управления';
             }
 
-            if (view === 'notifications' && window.notificationsSystem) {
-                window.notificationsSystem.setupNotificationsPageListeners();
-            }
-            
             if (view === 'climate') {
                 this.updateCO2Display();
                 this.updateCO2Labels();
@@ -1207,17 +1220,15 @@ class SmartHomeDashboard {
             window.showPageLoading('Загрузка страницы...');
         }
 
-        document.querySelectorAll('.view-container').forEach(container => {
-            container.style.display = 'none';
-        });
-        
-        document.querySelectorAll('.page').forEach(page => {
-            page.style.display = 'none';
-        });
+        this.hideAllViews();
+
+        // Ответ на предыдущий клик может прийти позже — показываем только последнюю запрошенную страницу
+        this.requestedView = view;
 
         if (window.connectionManager && window.connectionManager.wsClient && window.connectionManager.wsClient.isConnected) {
             window.connectionManager.wsClient.requestPage(view)
                 .then(pageData => {
+                    if (this.requestedView !== view) return;
                     console.log(`Received ${view} page data:`, pageData);
                     this.showPage(view);
                     
@@ -1230,8 +1241,9 @@ class SmartHomeDashboard {
                     }
                 })
                 .catch(error => {
+                    if (this.requestedView !== view) return;
                     console.error(`Failed to load ${view} page:`, error);
-                    
+
                     this.showPageError(view, error.message);
                     
                     this.showPage(view);
@@ -1241,8 +1253,9 @@ class SmartHomeDashboard {
                 });
         } else {
             setTimeout(() => {
+                if (this.requestedView !== view) return;
                 this.showPage(view);
-                
+
                 if (window.hidePageLoading) {
                     window.hidePageLoading();
                 }
@@ -3489,35 +3502,6 @@ class SmartHomeDashboard {
         }
     }
 
-    initEnergyCharts() {
-        this.initEnergyPageChart();
-        
-        document.addEventListener('click', (e) => {
-            if (e.target.closest('.clickable-energy')) {
-                const energyItem = e.target.closest('.clickable-energy');
-                const type = energyItem.getAttribute('data-type');
-                console.log('Energy item clicked:', type);
-                this.openEnergyChart(type);
-            }
-        });
-
-        const energyModalClose = document.getElementById('energy-charts-modal-close');
-        if (energyModalClose) {
-            energyModalClose.addEventListener('click', () => {
-                this.closeEnergyModal();
-            });
-        }
-
-        const energyModal = document.getElementById('energy-charts-modal');
-        if (energyModal) {
-            energyModal.addEventListener('click', (e) => {
-                if (e.target.id === 'energy-charts-modal') {
-                    this.closeEnergyModal();
-                }
-            });
-        }
-    }
-
     // Общие настройки графика энергопотребления
     buildEnergyChartOptions() {
         return {
@@ -3550,21 +3534,6 @@ class SmartHomeDashboard {
             this.buildEnergyChartData([], []),
             this.buildEnergyChartOptions()
         );
-
-        const refreshBtn = document.getElementById('refresh-energy-page-chart');
-        const timeframeSelect = document.getElementById('energy-page-timeframe');
-
-        if (refreshBtn) {
-            refreshBtn.addEventListener('click', () => {
-                this.refreshEnergyPageChart();
-            });
-        }
-
-        if (timeframeSelect) {
-            timeframeSelect.addEventListener('change', () => {
-                this.refreshEnergyPageChart();
-            });
-        }
     }
 
     // Обновление = повторный запрос страницы «Энергия» у сервера
@@ -3725,30 +3694,6 @@ class NotificationsSystem {
     constructor() {
         this.notifications = [];
         this.currentFilter = 'all';
-        this.loadNotifications();
-        
-        // Если страница уведомлений уже активна, сразу настраиваем обработчики
-        setTimeout(() => {
-            const notificationsPage = document.getElementById('notifications-page');
-            const currentView = localStorage.getItem('currentView') || 'dashboard';
-            
-            console.log('Checking if notifications page should be initialized...');
-            console.log('Current view from localStorage:', currentView);
-            console.log('Notifications page element:', !!notificationsPage);
-            
-            if (currentView === 'notifications') {
-                console.log('Notifications page should be active, setting up listeners...');
-                this.setupNotificationsPageListeners();
-            } else if (notificationsPage && notificationsPage.style.display !== 'none') {
-                console.log('Notifications page is visible, setting up listeners...');
-                this.setupNotificationsPageListeners();
-            }
-        }, 100);
-    }
-
-    loadNotifications() {
-        this.notifications = [];
-        console.log('loadNotifications: cleared static notifications, waiting for WebSocket data');
     }
 
     getFilteredNotifications() {
@@ -3792,8 +3737,8 @@ class NotificationsSystem {
                 <div class="notification-message">${notification.message}</div>
                 ${notification.deviceId ? `<div class="notification-device">Устройство: ${notification.deviceId}</div>` : ''}
                 <div class="notification-actions">
-                    ${!notification.isViewed ? `<button class="btn-mark-read" data-timestamp="${notification.occurredAt}">Отметить как прочитанное</button>` : ''}
-                    <button class="btn-dismiss" data-timestamp="${notification.occurredAt}">Скрыть</button>
+                    ${!notification.isViewed ? `<button class="btn-mark-read" data-id="${notification.id}">Отметить как прочитанное</button>` : ''}
+                    <button class="btn-dismiss" data-id="${notification.id}">Скрыть</button>
                 </div>
             </div>
         `).join('');
@@ -3812,80 +3757,21 @@ class NotificationsSystem {
         return `${days} дн назад`;
     }
 
-    setupNotificationsPageListeners() {
-        console.log('Setting up notifications page listeners with event delegation');
-        
-        // Используем делегирование событий для всех кнопок на странице уведомлений
-        const notificationsPage = document.getElementById('notifications-page');
-        if (!notificationsPage) {
-            console.error('Notifications page not found!');
-            return;
-        }
-        
-        // Удаляем старые обработчики, если они есть
-        if (this.handleNotificationsPageClick) {
-            notificationsPage.removeEventListener('click', this.handleNotificationsPageClick);
-            console.log('Removed old event listener');
-        }
-        
-        // Привязываем новый обработчик
-        this.handleNotificationsPageClick = (e) => {
-            const target = e.target;
-            
-            if (target.id === 'mark-all-read') {
-                e.preventDefault();
-                e.stopPropagation();
-                console.log('>>> MARK ALL READ BUTTON CLICKED <<<');
-                this.markAllAsRead();
-                return;
-            }
-            
-            if (target.id === 'refresh-notifications') {
-                e.preventDefault();
-                e.stopPropagation();
-                console.log('Refresh notifications clicked');
-                this.loadNotifications();
-                return;
-            }
-            
-            if (target.classList.contains('filter-btn')) {
-                e.preventDefault();
-                e.stopPropagation();
-                const filter = target.dataset.filter;
-                console.log('Filter button clicked:', filter);
-                this.setFilter(filter);
-                return;
-            }
-            
-            if (target.classList.contains('btn-mark-read')) {
-                e.preventDefault();
-                e.stopPropagation();
-                const timestamp = target.dataset.timestamp;
-                console.log('Mark as read clicked for:', timestamp);
-                if (timestamp) {
-                    this.markAsRead(timestamp);
-                }
-                return;
-            }
-            
-            if (target.classList.contains('btn-dismiss')) {
-                e.preventDefault();
-                e.stopPropagation();
-                const timestamp = target.dataset.timestamp;
-                console.log('Dismiss clicked for:', timestamp);
-                if (timestamp) {
-                    this.dismissNotification(timestamp);
-                }
-                return;
-            }
-        };
-        
-        // Привязываем обработчик к странице уведомлений
-        notificationsPage.addEventListener('click', this.handleNotificationsPageClick);
-        
-        console.log('Notifications page event listeners setup completed');
+    // Вызывается из SmartHomeDashboard.handleDocumentClick для кликов внутри #notifications-view
+    handlePageClick(e) {
+        if (e.target.closest('#mark-all-read')) return this.markAllAsRead();
+        if (e.target.closest('#refresh-notifications')) return window.dashboard?.retryPageLoad('notifications');
+
+        const filterBtn = e.target.closest('.filter-btn');
+        if (filterBtn) return this.setFilter(filterBtn.dataset.filter);
+
+        const markReadBtn = e.target.closest('.btn-mark-read');
+        if (markReadBtn) return this.markAsRead(markReadBtn.dataset.id);
+
+        const dismissBtn = e.target.closest('.btn-dismiss');
+        if (dismissBtn) return this.dismissNotification(dismissBtn.dataset.id);
     }
-    
+
     markAllAsRead() {
         this.notifications.forEach(notification => {
             notification.isViewed = true;
@@ -3905,21 +3791,19 @@ class NotificationsSystem {
         document.querySelector(`[data-filter="${filter}"]`)?.classList.add('active');
     }
     
-    markAsRead(timestamp) {
-        const notification = this.notifications.find(n => n.occurredAt === parseInt(timestamp));
+    markAsRead(id) {
+        const notification = this.notifications.find(n => n.id === id);
         if (notification) {
             notification.isViewed = true;
             this.renderNotifications();
             this.updateNotificationCounter();
-            console.log('Notification marked as read:', notification.message);
         }
     }
-    
-    dismissNotification(timestamp) {
-        this.notifications = this.notifications.filter(n => n.occurredAt !== parseInt(timestamp));
+
+    dismissNotification(id) {
+        this.notifications = this.notifications.filter(n => n.id !== id);
         this.renderNotifications();
         this.updateNotificationCounter();
-        console.log('Notification dismissed:', timestamp);
     }
     
     updateNotificationCounter() {
