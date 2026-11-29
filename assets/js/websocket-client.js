@@ -1,4 +1,8 @@
-// WebSocket Client for Smart Home Integration
+
+// Соответствие идентификаторов страниц: клиент <-> сервер
+const PAGE_ID_TO_SERVER = { lights: 'lighting', security: 'safety' };
+const PAGE_ID_TO_CLIENT = { lighting: 'lights', safety: 'security' };
+
 class WebSocketClient {
     constructor() {
         this.ws = null;
@@ -6,28 +10,21 @@ class WebSocketClient {
         this.configLoaded = false;
         this.configPromise = null;
         this.isConnected = false;
-        this.reconnectAttempts = 0;
-        this.maxReconnectAttempts = 5;
-        this.reconnectInterval = 5000; // 5 seconds
+        // Переподключением управляет ConnectionManager, здесь счётчики не нужны
         this.connectionTimeout = 10000; // 10 seconds
-        this.requestTimeout = 60000; // 60 seconds
+        this.requestTimeout = 10000; // 10 seconds
         this.messageHandlers = new Map();
         this.pendingRequests = new Map();
         this.requestId = 0;
         
-        // Ping-Pong tracking
         this.lastMessageTime = null;
         this.pingPongInterval = null;
         this.pingPongTimeout = 300000; // 5 minutes (ping-pong keeps connection alive but doesn't trigger onmessage)
         
-        // Load config and store promise
         this.configPromise = this.loadConfig().then(() => {
-            // Update settings from config after loading
             if (this.config) {
-                this.maxReconnectAttempts = this.config.maxReconnectAttempts || 5;
-                this.reconnectInterval = this.config.reconnectInterval || 5000;
                 this.connectionTimeout = this.config.connectionTimeout || 10000;
-                this.requestTimeout = this.config.requestTimeout || 60000;
+                this.requestTimeout = this.config.requestTimeout || 10000;
             }
             this.configLoaded = true;
         });
@@ -35,7 +32,6 @@ class WebSocketClient {
     }
 
     async loadConfig() {
-        // Default config with all possible parameters
         const defaultConfig = {
             ws_endpoint: "ws://127.0.0.1:3333/ws/user",
             user_token: "",
@@ -112,16 +108,13 @@ class WebSocketClient {
     }
 
     setupDefaultHandlers() {
-        // Initialize data handlers
         this.dataHandlers = new WebSocketDataHandlers();
         
-        // Handle join message
         this.messageHandlers.set('join_msg', (data) => {
             console.log('Received join message:', data);
             this.handleJoinMessage(data);
         });
 
-        // Handle page messages
         const pageTypes = [
             'dashboard_page_msg',
             'lighting_page_msg', 
@@ -143,7 +136,6 @@ class WebSocketClient {
     }
 
     async connect() {
-        // Wait for config to load if it's not loaded yet
         if (!this.configLoaded && this.configPromise) {
             try {
                 await this.configPromise;
@@ -160,7 +152,6 @@ class WebSocketClient {
 
         return new Promise((resolve, reject) => {
             try {
-                // Build WebSocket URL with token
                 const wsUrl = this.buildWebSocketUrl();
                 console.log('Connecting to WebSocket:', wsUrl);
                 
@@ -179,17 +170,13 @@ class WebSocketClient {
                     clearTimeout(timeout);
                     console.log('WebSocket connected');
                     this.isConnected = true;
-                    this.reconnectAttempts = 0;
                     this.lastMessageTime = Date.now();
                     this.startPingPongMonitoring();
                     resolve();
                     
-                    // After successful connection, the server should send join_msg
-                    // It will be handled by the message handler automatically
                 };
 
                 this.ws.onmessage = (event) => {
-                    // Update last message time for ping-pong monitoring
                     this.lastMessageTime = Date.now();
                     
                     try {
@@ -230,7 +217,6 @@ class WebSocketClient {
         // Remove trailing ?token= if present (from config.yaml format)
         baseUrl = baseUrl.replace(/[?&]token=.*$/, '');
         
-        // Add token as query parameter
         const separator = baseUrl.includes('?') ? '&' : '?';
         return `${baseUrl}${separator}token=${encodeURIComponent(token)}`;
     }
@@ -247,17 +233,41 @@ class WebSocketClient {
         }
     }
 
+    // Общая обвязка запроса: отправка, регистрация ожидания, таймаут
+    trackRequest(requestId, message, extra) {
+        return new Promise((resolve, reject) => {
+            const request = Object.assign({ resolve, reject }, extra);
+            this.pendingRequests.set(requestId, request);
+
+            if (!this.send(message)) {
+                this.pendingRequests.delete(requestId);
+                reject(new Error('Failed to send request'));
+                return;
+            }
+
+            request.timeoutId = setTimeout(() => {
+                if (this.pendingRequests.has(requestId)) {
+                    this.pendingRequests.delete(requestId);
+                    console.error(`Request ${requestId} timed out after ${this.requestTimeout} ms`);
+                    reject(new Error('Request timeout'));
+                }
+            }, this.requestTimeout);
+        });
+    }
+
+    // Снятие запроса с ожидания вместе с его таймаутом
+    settleRequest(requestId, request, settle) {
+        this.pendingRequests.delete(requestId);
+        if (request.timeoutId) {
+            clearTimeout(request.timeoutId);
+        }
+        settle();
+    }
+
     requestPage(pageId) {
         const requestId = ++this.requestId;
-        
-        // Map pageId to server expected format
-        const pageIdMapping = {
-            'lights': 'lighting',
-            'security': 'safety'
-        };
-        
-        const serverPageId = pageIdMapping[pageId] || pageId;
-        
+        const serverPageId = PAGE_ID_TO_SERVER[pageId] || pageId;
+
         const message = {
             type: 'get_page_msg',
             message: {
@@ -266,127 +276,63 @@ class WebSocketClient {
             request_id: requestId
         };
 
-        return new Promise((resolve, reject) => {
-            this.pendingRequests.set(requestId, { resolve, reject, pageId: serverPageId });
-            
-            if (!this.send(message)) {
-                this.pendingRequests.delete(requestId);
-                reject(new Error('Failed to send request'));
-            }
-
-            // Set timeout for request (60 seconds)
-            const timeoutId = setTimeout(() => {
-                if (this.pendingRequests.has(requestId)) {
-                    this.pendingRequests.delete(requestId);
-                    console.error(`Request ${requestId} timed out after 60 seconds`);
-                    reject(new Error('Request timeout'));
-                }
-            }, this.requestTimeout);
-            
-            // Store timeout ID to clear if request succeeds
-            const request = this.pendingRequests.get(requestId);
-            if (request) {
-                request.timeoutId = timeoutId;
-            }
-        });
+        return this.trackRequest(requestId, message, { pageId: serverPageId });
     }
 
-    // Send message and wait for specific response type
     sendAndWait(message, expectedResponseType) {
         const requestId = ++this.requestId;
-        
-        // Add request_id to message
-        message.request_id = requestId;
-        
-        return new Promise((resolve, reject) => {
-            // Store response type to match against
-            this.pendingRequests.set(requestId, { resolve, reject, expectedType: expectedResponseType });
-            
-            if (!this.send(message)) {
-                this.pendingRequests.delete(requestId);
-                reject(new Error('Failed to send request'));
-            }
+        // Не мутируем объект вызывающей стороны
+        const envelope = Object.assign({}, message, { request_id: requestId });
 
-            // Set timeout for request (60 seconds)
-            const timeoutId = setTimeout(() => {
-                if (this.pendingRequests.has(requestId)) {
-                    this.pendingRequests.delete(requestId);
-                    console.error(`Request ${requestId} timed out after 60 seconds`);
-                    reject(new Error('Request timeout'));
-                }
-            }, this.requestTimeout);
-            
-            // Store timeout ID
-            const request = this.pendingRequests.get(requestId);
-            if (request) {
-                request.timeoutId = timeoutId;
-            }
-        });
+        return this.trackRequest(requestId, envelope, { expectedType: expectedResponseType });
     }
 
     handleMessage(message) {
         console.log('Received message:', message);
 
-        // Handle responses to requests with specific expected type
         if (message.request_id && this.pendingRequests.has(message.request_id)) {
             const request = this.pendingRequests.get(message.request_id);
-            
-            // If we're waiting for a specific response type, check it
+
             if (request.expectedType && message.type !== request.expectedType) {
-                // Not the response we're waiting for, keep waiting
+                // Сервер вернул статус вместо ожидаемых данных — это ошибка запроса,
+                // её нужно отдать вызывающей стороне, а не молча ждать таймаута
+                if (message.type === 'response_status_msg') {
+                    const errorText = message.message?.error || 'Сервер вернул ошибку';
+                    this.settleRequest(message.request_id, request,
+                        () => request.reject(new Error(errorText)));
+                    return;
+                }
+
+                // Что-то другое — продолжаем ждать нужный тип
                 console.log(`Waiting for ${request.expectedType}, got ${message.type}`);
                 return;
             }
-            
-            this.pendingRequests.delete(message.request_id);
-            
-            // Clear timeout if it exists
-            if (request.timeoutId) {
-                clearTimeout(request.timeoutId);
-            }
-            
-            request.resolve(message);
+
+            this.settleRequest(message.request_id, request, () => request.resolve(message));
             return;
         }
 
-        // Handle responses without request_id but with expected type
-        if (this.pendingRequests.size > 0) {
-            // Find any pending request waiting for this message type
+        // Ответ без request_id: сопоставляем по ожидаемому типу.
+        // Только для сообщений без идентификатора — иначе можно закрыть чужой запрос.
+        if (!message.request_id && this.pendingRequests.size > 0) {
             for (const [requestId, request] of this.pendingRequests.entries()) {
                 if (request.expectedType && message.type === request.expectedType) {
-                    // Found a matching request, resolve it
-                    this.pendingRequests.delete(requestId);
-                    
-                    // Clear timeout if it exists
-                    if (request.timeoutId) {
-                        clearTimeout(request.timeoutId);
-                    }
-                    
-                    request.resolve(message);
+                    this.settleRequest(requestId, request, () => request.resolve(message));
                     return;
+                }
+            }
+
+            if (message.type && message.type.endsWith('_page_msg')) {
+                const pageId = message.type.replace('_page_msg', '');
+                for (const [requestId, request] of this.pendingRequests.entries()) {
+                    if (request.pageId === pageId) {
+                        this.settleRequest(requestId, request, () => request.resolve(message));
+                        return;
+                    }
                 }
             }
         }
 
-        // Handle page messages that might be responses to requests
-        if (message.type && message.type.endsWith('_page_msg')) {
-            // Check if we have a pending request for this page type
-            const pageId = message.type.replace('_page_msg', '');
-            const pendingRequest = Array.from(this.pendingRequests.values()).find(req => 
-                req.pageId === pageId
-            );
-            
-            if (pendingRequest) {
-                const requestId = Array.from(this.pendingRequests.keys()).find(id => 
-                    this.pendingRequests.get(id) === pendingRequest
-                );
-                this.pendingRequests.delete(requestId);
-                pendingRequest.resolve(message);
-                return;
-            }
-        }
-
-        // Handle different message types
         if (message.type && this.messageHandlers.has(message.type)) {
             const handler = this.messageHandlers.get(message.type);
             handler(message.message || message);
@@ -402,34 +348,16 @@ class WebSocketClient {
         }
     }
 
+    // Обработка страничных сообщений, пришедших без запроса (server push).
+    // Ответы на requestPage() резолвятся промисом и сюда не попадают.
     handlePageMessage(pageType, data) {
-        // Extract page ID from message type
-        const pageId = pageType.replace('_page_msg', '');
-        
-        // Map server pageId back to client pageId
-        const clientPageIdMapping = {
-            'lighting': 'lights',
-            'safety': 'security'
-        };
-        
-        const clientPageId = clientPageIdMapping[pageId] || pageId;
-        
-        // Update page cache
-        if (window.pageCacheManager) {
-            window.pageCacheManager.cachePage(clientPageId, data);
-        }
+        const serverPageId = pageType.replace('_page_msg', '');
+        const clientPageId = PAGE_ID_TO_CLIENT[serverPageId] || serverPageId;
 
-        // Process data with handlers
-        if (this.dataHandlers) {
-            this.dataHandlers.processPageData(clientPageId, data);
-        }
-        
-        // Also make it available globally for updatePageData
-        window.wsDataHandlers = this.dataHandlers;
-
-        // Update UI
         if (window.dashboard && window.dashboard.updatePageData) {
             window.dashboard.updatePageData(clientPageId, data);
+        } else if (this.dataHandlers) {
+            this.dataHandlers.processPageData(clientPageId, data);
         }
     }
 
@@ -461,19 +389,15 @@ class WebSocketClient {
         this.isConnected = false;
     }
 
-    // Add custom message handler
     addMessageHandler(type, handler) {
         this.messageHandlers.set(type, handler);
     }
 
-    // Remove message handler
     removeMessageHandler(type) {
         this.messageHandlers.delete(type);
     }
 
-    // Start ping-pong monitoring
     startPingPongMonitoring() {
-        // Clear existing interval if any
         if (this.pingPongInterval) {
             clearInterval(this.pingPongInterval);
         }
@@ -524,7 +448,6 @@ class WebSocketClient {
         }, 30000); // Check every 30 seconds
     }
     
-    // Stop ping-pong monitoring
     stopPingPongMonitoring() {
         if (this.pingPongInterval) {
             clearInterval(this.pingPongInterval);
@@ -551,17 +474,14 @@ class WebSocketClient {
         return isIOSDevice && isSafariEngine;
     }
 
-    // Get connection status
     getConnectionStatus() {
         return {
             isConnected: this.isConnected,
             readyState: this.ws ? this.ws.readyState : WebSocket.CLOSED,
-            reconnectAttempts: this.reconnectAttempts,
-            maxReconnectAttempts: this.maxReconnectAttempts,
+            pendingRequests: this.pendingRequests.size,
             lastMessageTime: this.lastMessageTime
         };
     }
 }
 
-// Export for use in other modules
 window.WebSocketClient = WebSocketClient;

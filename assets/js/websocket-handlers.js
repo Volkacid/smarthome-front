@@ -1,4 +1,44 @@
-// WebSocket Data Handlers for Smart Home UI Integration
+// Каталог световых эффектов. Идентификаторы совпадают с protocol.GetEffectID
+// на сервере — при добавлении эффекта правится и binary.go, и прошивка ленты.
+// Три первых вынесены на карточку кнопками, остальные живут в выпадающем списке.
+const BUTTON_EFFECTS = ['none', 'fade', 'rainbow'];
+
+const EFFECT_BUTTONS = [
+    { id: 'none', label: 'Выкл', icon: 'fa-ban' },
+    { id: 'fade', label: 'Перетекание', icon: 'fa-adjust' },
+    { id: 'rainbow', label: 'Радуга', icon: 'fa-palette' }
+];
+
+const EFFECT_OPTIONS = [
+    { id: 'fire', label: 'Пламя' },
+    { id: 'wave', label: 'Волна' },
+    { id: 'breathing', label: 'Дыхание' },
+    { id: 'running', label: 'Бегущий' },
+    { id: 'static', label: 'Статический' },
+    { id: 'pulse', label: 'Пульсация' },
+    { id: 'chase', label: 'Преследование' },
+    { id: 'twinkle', label: 'Мерцание' },
+    { id: 'confetti', label: 'Конфетти' },
+    { id: 'comet', label: 'Комета' },
+    { id: 'aurora', label: 'Сияние' },
+    { id: 'sparkle', label: 'Искры' },
+    { id: 'lightning', label: 'Молния' },
+    { id: 'bubbles', label: 'Пузыри' },
+    { id: 'glitch', label: 'Глитч' },
+    { id: 'prism', label: 'Призма' },
+    { id: 'stars', label: 'Звёзды' }
+];
+
+// Режимы термостата: код сервера (uint8) -> идентификатор в разметке.
+// Обратное преобразование — SmartHomeDashboard.getThermostatModeNumber().
+const THERMOSTAT_MODES = {
+    0: 'auto',
+    1: 'cool',
+    2: 'dehumidify',
+    3: 'heat',
+    255: 'disabled'
+};
+
 class WebSocketDataHandlers {
     constructor() {
         this.pageHandlers = {
@@ -16,7 +56,6 @@ class WebSocketDataHandlers {
         };
     }
 
-    // Process page data received from WebSocket
     processPageData(pageId, data) {
         console.log(`Processing ${pageId} page data:`, data);
         console.log(`Available handlers:`, Object.keys(this.pageHandlers));
@@ -30,35 +69,24 @@ class WebSocketDataHandlers {
         }
     }
 
-    // Dashboard page data handler
     handleDashboardData(data) {
         console.log('Handling dashboard data:', data);
         
-        // Update climate card
         if (data.climate) {
             this.updateElement('.climate-overview .climate-item[data-type="temperature"] .climate-value', `${data.climate.temp}°${data.climate.temp_unit}`);
             this.updateElement('.climate-overview .climate-item[data-type="humidity"] .climate-value', `${data.climate.humidity}%`);
             this.updateElement('.climate-overview .climate-item[data-type="co2"] .climate-value', `${data.climate.co2} ppm`);
         }
         
-        // Update energy card
         if (data.energy) {
-            this.updateElement('.energy-usage .energy-item[data-type="current"] .energy-value', `${data.energy.consumption_current} Вт`);
-            
-            // Convert watts to kWh for daily consumption
-            const dailyKWh = data.energy.consumption_today >= 1000 ? 
-                (data.energy.consumption_today / 1000).toFixed(1) : 
-                data.energy.consumption_today;
-            this.updateElement('.energy-usage .energy-item[data-type="daily"] .energy-value', `${dailyKWh} кВт·ч`);
-            
-            // Convert watts to kWh for monthly consumption
-            const monthlyKWh = data.energy.consumption_month >= 1000 ? 
-                (data.energy.consumption_month / 1000).toFixed(1) : 
-                data.energy.consumption_month;
-            this.updateElement('.energy-usage .energy-item[data-type="monthly"] .energy-value', `${monthlyKWh} кВт·ч`);
+            this.updateElement('.energy-usage .energy-item[data-type="current"] .energy-value',
+                this.formatPower(data.energy.consumption_current));
+            this.updateElement('.energy-usage .energy-item[data-type="daily"] .energy-value',
+                this.formatEnergy(data.energy.consumption_today));
+            this.updateElement('.energy-usage .energy-item[data-type="monthly"] .energy-value',
+                this.formatEnergy(data.energy.consumption_month));
         }
         
-        // Update safety card
         if (data.safety) {
             const safetyModeText = this.getSafetyModeText(data.safety.mode_current);
             const doorsStatus = data.safety.is_doors_locked ? 'Двери закрыты' : 'Двери открыты';
@@ -66,7 +94,6 @@ class WebSocketDataHandlers {
             this.updateElement('.security-status .security-item:last-child span', doorsStatus);
         }
         
-        // Update network card
         if (data.network) {
             this.updateElement('#online-devices', data.network.devices_online);
             this.updateElement('#offline-devices', data.network.devices_offline);
@@ -75,18 +102,15 @@ class WebSocketDataHandlers {
             this.updateElement('#network-stability', `${data.network.stability.toFixed(1)}%`);
         }
         
-        // Update activity feed
         if (data.activity) {
             this.updateActivityFeed(data.activity);
         }
         
-        // Update quick actions
         if (data.actions) {
             this.updateQuickActions(data.actions);
         }
     }
 
-    // Lighting page data handler
     handleLightingData(data) {
         console.log('Handling lighting data:', data);
         
@@ -94,7 +118,6 @@ class WebSocketDataHandlers {
             const lightsGrid = document.querySelector('#lights-grid');
             if (!lightsGrid) return;
             
-            // Check if cards already exist
             const existingCards = lightsGrid.querySelectorAll('.light-card');
             const hasExistingCards = existingCards.length > 0;
             
@@ -134,36 +157,17 @@ class WebSocketDataHandlers {
         const lightsGrid = document.querySelector('#lights-grid');
         if (!lightsGrid) return;
 
-        const colorCurrent = room.color_current || {};
-        const r = typeof colorCurrent.r === 'number' ? colorCurrent.r : 255;
-        const g = typeof colorCurrent.g === 'number' ? colorCurrent.g : 255;
-        const b = typeof colorCurrent.b === 'number' ? colorCurrent.b : 255;
-        const colorHex = `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+        const colorHex = this.rgbToHex(room.color_current);
         const storedPaletteColor = window.dashboard?.getStoredPaletteColor?.(room.id);
         const currentCircleHex = storedPaletteColor || colorHex;
         const currentCircleActiveClass = currentCircleHex === colorHex ? 'active' : '';
-        
-        // Brightness from server is 0-255, can come as number or string; use 0 if missing (light is off)
-        let brightnessByteRaw;
-        if (room.brightness !== undefined && room.brightness !== null) {
-            if (typeof room.brightness === 'number') {
-                brightnessByteRaw = room.brightness;
-            } else if (typeof room.brightness === 'string') {
-                const parsed = Number(room.brightness);
-                brightnessByteRaw = Number.isFinite(parsed) ? parsed : 0;
-            } else {
-                brightnessByteRaw = 0;
-            }
-        } else {
-            // If brightness is not provided, use 0 (light is off) or check is_enabled
-            brightnessByteRaw = room.is_enabled ? Math.round(0.75 * 255) : 0;
-        }
-        const brightnessByte = Math.max(0, Math.min(255, brightnessByteRaw));
-        const brightnessPercent = Math.max(0, Math.min(100, Math.round((brightnessByte / 255) * 100)));
-        
-        console.log(`[generateLightCard] Room ${room.name}: brightness from server=${room.brightness}, byte=${brightnessByte}, percent=${brightnessPercent}`);
-        
-        // Handle empty effect_current as "none"
+
+        // Яркость: сервер отдаёт байт 0-255; если поля нет — считаем свет выключенным
+        const brightnessRaw = (room.brightness !== undefined && room.brightness !== null)
+            ? room.brightness
+            : (room.is_enabled ? 191 : 0);
+        const brightnessPercent = this.brightnessToPercent(brightnessRaw);
+
         const currentEffect = room.effect_current || 'none';
         
         const cardHTML = `
@@ -197,37 +201,9 @@ class WebSocketDataHandlers {
                     <div class="effects-control">
                         <label>Эффекты</label>
                         <div class="effects-buttons">
-                            <button class="effect-btn ${currentEffect === 'none' ? 'active' : ''}" data-effect="none">
-                                <i class="fas fa-ban"></i>
-                                <span>Выкл</span>
-                            </button>
-                            <button class="effect-btn ${currentEffect === 'fade' ? 'active' : ''}" data-effect="fade">
-                                <i class="fas fa-adjust"></i>
-                                <span>Перетекание</span>
-                            </button>
-                            <button class="effect-btn ${currentEffect === 'rainbow' ? 'active' : ''}" data-effect="rainbow">
-                                <i class="fas fa-palette"></i>
-                                <span>Радуга</span>
-                            </button>
+                            ${this.renderEffectButtons(currentEffect)}
                             <select class="effect-select" data-room-id="${room.id}">
-                                <option value="" ${!['fire', 'wave', 'breathing', 'running', 'static', 'pulse', 'chase', 'twinkle', 'confetti', 'comet', 'aurora', 'sparkle', 'lightning', 'bubbles', 'glitch', 'prism', 'stars'].includes(currentEffect) ? 'selected' : ''} disabled hidden>Остальные эффекты</option>
-                                <option value="fire" ${currentEffect === 'fire' ? 'selected' : ''}>Пламя</option>
-                                <option value="wave" ${currentEffect === 'wave' ? 'selected' : ''}>Волна</option>
-                                <option value="breathing" ${currentEffect === 'breathing' ? 'selected' : ''}>Дыхание</option>
-                                <option value="running" ${currentEffect === 'running' ? 'selected' : ''}>Бегущий</option>
-                                <option value="static" ${currentEffect === 'static' ? 'selected' : ''}>Статический</option>
-                                <option value="pulse" ${currentEffect === 'pulse' ? 'selected' : ''}>Пульсация</option>
-                                <option value="chase" ${currentEffect === 'chase' ? 'selected' : ''}>Преследование</option>
-                                <option value="twinkle" ${currentEffect === 'twinkle' ? 'selected' : ''}>Мерцание</option>
-                                <option value="confetti" ${currentEffect === 'confetti' ? 'selected' : ''}>Конфетти</option>
-                                <option value="comet" ${currentEffect === 'comet' ? 'selected' : ''}>Комета</option>
-                                <option value="aurora" ${currentEffect === 'aurora' ? 'selected' : ''}>Сияние</option>
-                                <option value="sparkle" ${currentEffect === 'sparkle' ? 'selected' : ''}>Искры</option>
-                                <option value="lightning" ${currentEffect === 'lightning' ? 'selected' : ''}>Молния</option>
-                                <option value="bubbles" ${currentEffect === 'bubbles' ? 'selected' : ''}>Пузыри</option>
-                                <option value="glitch" ${currentEffect === 'glitch' ? 'selected' : ''}>Глитч</option>
-                                <option value="prism" ${currentEffect === 'prism' ? 'selected' : ''}>Призма</option>
-                                <option value="stars" ${currentEffect === 'stars' ? 'selected' : ''}>Звёзды</option>
+                                ${this.renderEffectOptions(currentEffect)}
                             </select>
                         </div>
                     </div>
@@ -248,6 +224,25 @@ class WebSocketDataHandlers {
         lightsGrid.insertAdjacentHTML('beforeend', cardHTML);
     }
 
+    renderEffectButtons(currentEffect) {
+        return EFFECT_BUTTONS.map(effect => `
+                            <button class="effect-btn ${currentEffect === effect.id ? 'active' : ''}" data-effect="${effect.id}">
+                                <i class="fas ${effect.icon}"></i>
+                                <span>${effect.label}</span>
+                            </button>`).join('');
+    }
+
+    renderEffectOptions(currentEffect) {
+        const isInList = EFFECT_OPTIONS.some(effect => effect.id === currentEffect);
+
+        const options = EFFECT_OPTIONS.map(effect =>
+            `<option value="${effect.id}" ${currentEffect === effect.id ? 'selected' : ''}>${effect.label}</option>`);
+
+        return [`<option value="" ${isInList ? '' : 'selected'} disabled hidden>Остальные эффекты</option>`]
+            .concat(options)
+            .join('\n                                ');
+    }
+
     updateRoomLighting(room) {
         // Find room card by id (preferred) or fallback to name
         let roomCard = document.querySelector(`#lights-view .light-card[data-room-id="${room.id}"]`);
@@ -264,11 +259,9 @@ class WebSocketDataHandlers {
 
         if (!roomCard) return;
         
-        // Update room name
         const nameEl = roomCard.querySelector('.device-header h3');
         if (nameEl) nameEl.textContent = room.name;
         
-        // Update toggle state
         const statusEl = roomCard.querySelector('.device-status span:last-child');
         if (statusEl) {
             statusEl.textContent = room.is_enabled ? 'Включено' : 'Выключено';
@@ -279,20 +272,14 @@ class WebSocketDataHandlers {
             statusIndicator.classList.toggle('active', room.is_enabled);
         }
         
-        // Update color
         if (room.color_current) {
-            const r = typeof room.color_current.r === 'number' ? room.color_current.r : 255;
-            const g = typeof room.color_current.g === 'number' ? room.color_current.g : 255;
-            const b = typeof room.color_current.b === 'number' ? room.color_current.b : 255;
-            // Update color input and current color circle
             const colorInput = roomCard.querySelector('.color-input');
-            const colorHex = `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
-            
+            const colorHex = this.rgbToHex(room.color_current);
+
             if (colorInput) {
                 colorInput.value = colorHex;
             }
             
-            // Update current color option (first in color-picker)
             const storedPaletteColor = window.dashboard?.getStoredPaletteColor?.(room.id);
             const currentCircleHex = storedPaletteColor || colorHex;
             const currentColorOption = roomCard.querySelector('.color-option.current');
@@ -301,7 +288,6 @@ class WebSocketDataHandlers {
                 currentColorOption.dataset.color = currentCircleHex;
             }
             
-            // Update color options
             const colorOptions = roomCard.querySelectorAll('.color-option');
             colorOptions.forEach(option => {
                 const optionColor = option.dataset.color;
@@ -309,34 +295,17 @@ class WebSocketDataHandlers {
             });
         }
 
-        // Update brightness slider - convert from 0-255 to 0-100%
         // Always update brightness if it's provided, even if it's 0
         if (room.brightness !== undefined && room.brightness !== null) {
             const brightnessSlider = roomCard.querySelector('.brightness-slider');
             if (brightnessSlider) {
-                let brightnessByteRaw;
-                if (typeof room.brightness === 'number') {
-                    brightnessByteRaw = room.brightness;
-                } else if (typeof room.brightness === 'string') {
-                    const parsed = Number(room.brightness);
-                    brightnessByteRaw = Number.isFinite(parsed) ? parsed : 0;
-                } else {
-                    brightnessByteRaw = 0;
-                }
-
-                const brightnessByte = Math.max(0, Math.min(255, brightnessByteRaw));
-                const brightnessPercent = Math.max(0, Math.min(100, Math.round((brightnessByte / 255) * 100)));
+                const brightnessPercent = this.brightnessToPercent(room.brightness);
                 brightnessSlider.value = brightnessPercent;
                 const valueDisplay = roomCard.querySelector('.brightness-value');
                 if (valueDisplay) valueDisplay.textContent = `${brightnessPercent}%`;
-                
-                console.log(`[updateRoomLighting] Room ${room.name}: brightness from server=${room.brightness}, byte=${brightnessByte}, percent=${brightnessPercent}`);
             }
-        } else {
-            console.warn(`[updateRoomLighting] Room ${room.name}: brightness is missing from server data`);
         }
         
-        // Update effect
         const currentEffect = room.effect_current || 'none';
         
         // Update effect buttons (none, fade, rainbow)
@@ -349,10 +318,8 @@ class WebSocketDataHandlers {
             }
         });
         
-        // Update effect select (additional effects)
         const effectSelect = roomCard.querySelector('.effect-select');
         if (effectSelect) {
-            // Check if current effect is in the select list
             const selectOptions = Array.from(effectSelect.options);
             const isInSelect = selectOptions.some(opt => opt.value === currentEffect);
             
@@ -366,13 +333,11 @@ class WebSocketDataHandlers {
             }
         }
         
-        // Update effect speed control visibility - show immediately when effect is selected
         const speedControl = roomCard.querySelector('.effect-speed-control');
         if (speedControl) {
             speedControl.style.display = currentEffect !== 'none' ? 'block' : 'none';
         }
         
-        // Update effect speed value if available
         if (room.effect_speed !== undefined) {
             const speedSlider = roomCard.querySelector('.effect-speed-slider');
             const speedValue = roomCard.querySelector('.effect-speed-value');
@@ -385,17 +350,14 @@ class WebSocketDataHandlers {
         }
     }
 
-    // Climate page data handler
     handleClimateData(data) {
         console.log('Handling climate data:', data);
         
-        // Check if we have actual data from WebSocket
         if (!data || !data.thermostat && !data.humidifier && !data.co2) {
             console.warn('No climate data received, hiding page or showing empty state');
             return;
         }
         
-        // Update thermostat
         if (data.thermostat) {
             const t = data.thermostat;
             this.updateElement('#climate-view .temperature-value', `${t.temp_current}°${t.temp_unit}`);
@@ -403,8 +365,7 @@ class WebSocketDataHandlers {
             
             // Update thermostat mode buttons
             // Mode is uint8: 0=auto, 1=cool, 2=dry, 3=heat, 255=disabled
-            const modeMap = { 0: 'auto', 1: 'cool', 2: 'dehumidify', 3: 'heat', 255: 'disabled' };
-            const modeString = modeMap[t.mode] !== undefined ? modeMap[t.mode] : 'auto';
+            const modeString = THERMOSTAT_MODES[t.mode] !== undefined ? THERMOSTAT_MODES[t.mode] : 'auto';
             const isDisabled = t.mode === 255;
             
             const thermostatCard = document.querySelector('#climate-view [data-device="thermostat"]');
@@ -413,12 +374,10 @@ class WebSocketDataHandlers {
                 const statusIndicator = thermostatCard.querySelector('.status-indicator');
                 const statusText = thermostatCard.querySelector('.device-status span:last-child');
                 
-                // Update toggle button state based on mode (255 = disabled)
                 if (thermostatToggle) {
                     thermostatToggle.classList.toggle('off', isDisabled || !t.is_enabled);
                 }
                 
-                // Update status indicator
                 if (statusIndicator) {
                     if (isDisabled || !t.is_enabled) {
                         statusIndicator.classList.remove('active');
@@ -429,19 +388,16 @@ class WebSocketDataHandlers {
                     }
                 }
                 
-                // Update status text
                 if (statusText) {
                     statusText.textContent = (isDisabled || !t.is_enabled) ? 'Неактивен' : 'Активен';
                 }
                 
-                // Update device card disabled state
                 if (isDisabled || !t.is_enabled) {
                     thermostatCard.classList.add('device-disabled');
                 } else {
                     thermostatCard.classList.remove('device-disabled');
                 }
                 
-                // Update mode buttons only if not disabled
                 if (!isDisabled && t.is_enabled) {
                     const modeButtons = thermostatCard.querySelectorAll('.mode-btn');
                     modeButtons.forEach(btn => {
@@ -455,7 +411,6 @@ class WebSocketDataHandlers {
                 const tempSlider = thermostatCard.querySelector('.temperature-slider');
                 if (tempSlider) tempSlider.value = t.temp_target;
                 
-                // Update local state
                 if (window.dashboard && window.dashboard.devices && window.dashboard.devices.climate) {
                     const thermostat = window.dashboard.devices.climate.thermostat;
                     
@@ -488,7 +443,6 @@ class WebSocketDataHandlers {
             }
         }
         
-        // Update humidifier
         if (data.humidifier) {
             const h = data.humidifier;
             this.updateElement('#climate-view .humidity-value', `${h.humidity_current}%`);
@@ -503,19 +457,16 @@ class WebSocketDataHandlers {
             if (humiditySlider) humiditySlider.value = h.humidity_target;
         }
         
-        // Update CO2
         if (data.co2) {
             const c = data.co2;
             this.updateElement('#climate-view .co2-value', `${c.level_current} ppm`);
             this.updateElement('#climate-view .co2-target-value', `${c.level_target} ppm`);
             
-            // Update threshold display
             const thresholdDisplay = document.querySelector('#climate-view .threshold-display .threshold-value');
             if (thresholdDisplay) {
                 thresholdDisplay.textContent = `${c.level_target} ppm`;
             }
             
-            // Update threshold slider
             const thresholdSlider = document.querySelector('#climate-view .threshold-slider');
             if (thresholdSlider) {
                 thresholdSlider.value = c.level_target;
@@ -526,28 +477,25 @@ class WebSocketDataHandlers {
                 co2Toggle.classList.toggle('off', !c.is_enabled);
             }
             
-            // Update local data and trigger CO2 display update
-            if (window.dashboard && window.dashboard.devices && window.dashboard.devices.climate) {
-                window.dashboard.devices.climate['co2-sensor'].co2 = c.level_current;
-                window.dashboard.devices.climate['co2-sensor'].threshold = c.level_target;
-                window.dashboard.devices.climate['co2-sensor'].on = c.is_enabled;
+            const co2State = window.dashboard?.devices?.climate?.['co2-sensor'];
+            if (co2State) {
+                co2State.co2 = c.level_current;
+                co2State.threshold = c.level_target;
+                co2State.on = c.is_enabled;
                 window.dashboard.updateCO2Display();
             }
         }
     }
 
-    // Devices page data handler
     handleDevicesData(data) {
         console.log('Handling devices data:', data);
         
         if (data.rooms) {
-            // Clear existing content
             const devicesGrid = document.querySelector('#devices-grid');
             if (devicesGrid) {
                 devicesGrid.innerHTML = '';
             }
             
-            // Generate new room sections for each room
             data.rooms.forEach(room => {
                 this.generateRoomSection(room);
             });
@@ -589,83 +537,24 @@ class WebSocketDataHandlers {
         devicesGrid.insertAdjacentHTML('beforeend', roomHTML);
     }
 
-    updateDevicesView(rooms) {
-        const devicesContainer = document.querySelector('#devices-view .devices-grid');
-        if (!devicesContainer) return;
-        
-        // Update each room
-        rooms.forEach(room => {
-            // Find room section by name (since :has() is not supported in all browsers)
-            const roomSections = devicesContainer.querySelectorAll('.room-section');
-            let roomSection = null;
-            
-            for (let section of roomSections) {
-                const titleEl = section.querySelector('.room-title');
-                if (titleEl && titleEl.textContent.trim() === room.name) {
-                    roomSection = section;
-                    break;
-                }
-            }
-            
-            if (!roomSection) return;
-            
-            // Update room icon if needed
-            const roomIcon = roomSection.querySelector('.room-title i');
-            if (roomIcon && room.icon) {
-                roomIcon.className = `fas ${room.icon}`;
-            }
-            
-            // Update devices in this room
-            room.devices.forEach(device => {
-                const deviceElement = roomSection.querySelector(`[data-device="${device.id}"]`);
-                if (!deviceElement) return;
-                
-                // Update device name
-                const deviceName = deviceElement.querySelector('.device-header h4');
-                if (deviceName) deviceName.textContent = device.name;
-                
-                // Update device status
-                const deviceStatus = deviceElement.querySelector('.device-status');
-                if (deviceStatus) {
-                    deviceStatus.className = `device-status ${device.is_online ? 'online' : 'offline'}`;
-                    const statusText = deviceStatus.querySelector('span');
-                    if (statusText) {
-                        statusText.textContent = device.is_enabled ? 'Включен' : 'Выключен';
-                    }
-                }
-                
-                // Update toggle button
-                const toggleBtn = deviceElement.querySelector('.toggle-btn');
-                if (toggleBtn) {
-                    toggleBtn.classList.toggle('active', device.is_enabled);
-                }
-            });
-        });
-    }
-
-    // Safety/Security page data handler
     handleSafetyData(data) {
         console.log('Handling safety data:', data);
         
-        // Clear existing content
         const securityGrid = document.querySelector('#security-grid');
         if (securityGrid) {
             securityGrid.innerHTML = '';
         }
         
-        // Generate system security card
         if (data.system) {
             this.generateSystemSecurityCard(data.system);
         }
         
-        // Generate camera cards
         if (data.cameras) {
             data.cameras.forEach(camera => {
                 this.generateCameraCard(camera);
             });
         }
         
-        // Generate movement sensors card
         if (data.movement) {
             this.generateMovementSensorsCard(data.movement);
         }
@@ -762,71 +651,27 @@ class WebSocketDataHandlers {
         securityGrid.insertAdjacentHTML('beforeend', sensorsCardHTML);
     }
 
-    updateMovementSensors(sensors) {
-        const sensorItems = document.querySelectorAll('#security-view .sensor-item');
-        
-        sensors.forEach(sensor => {
-            // Find sensor by name
-            let sensorEl = null;
-            for (let item of sensorItems) {
-                const nameEl = item.querySelector('span:first-of-type');
-                if (nameEl && nameEl.textContent.trim() === sensor.name) {
-                    sensorEl = item;
-                    break;
-                }
-            }
-            
-            if (sensorEl) {
-                const statusEl = sensorEl.querySelector('.sensor-status');
-                if (statusEl) {
-                    if (sensor.last_movement) {
-                        const date = new Date(sensor.last_movement * 1000);
-                        statusEl.textContent = `Движение: ${this.formatRelativeTime(date)}`;
-                        statusEl.classList.remove('inactive');
-                        statusEl.classList.add('active');
-                    } else {
-                        statusEl.textContent = 'Нет движения';
-                        statusEl.classList.remove('active');
-                        statusEl.classList.add('inactive');
-                    }
-                }
-            }
-        });
-    }
-
-    // Energy page data handler
     handleEnergyData(data) {
         console.log('Handling energy data:', data);
         
-        // Check if we have actual data from WebSocket
         if (!data || !data.consumption && !data.chart && !data.category) {
             console.warn('No energy data received, hiding page or showing empty state');
             return;
         }
         
-        // Update consumption stats
         if (data.consumption) {
-            this.updateElement('#energy-view .energy-card:nth-child(1) .energy-value-large', `${data.consumption.current} Вт`);
-            
-            // Convert watts to kWh for daily consumption
-            const dailyKWh = data.consumption.today >= 1000 ? 
-                (data.consumption.today / 1000).toFixed(1) : 
-                data.consumption.today;
-            this.updateElement('#energy-view .energy-card:nth-child(2) .energy-value-large', `${dailyKWh} кВт·ч`);
-            
-            // Convert watts to kWh for monthly consumption
-            const monthlyKWh = data.consumption.monthly >= 1000 ? 
-                (data.consumption.monthly / 1000).toFixed(1) : 
-                data.consumption.monthly;
-            this.updateElement('#energy-view .energy-card:nth-child(3) .energy-value-large', `${monthlyKWh} кВт·ч`);
+            this.updateElement('#energy-view .energy-card:nth-child(1) .energy-value-large',
+                this.formatPower(data.consumption.current));
+            this.updateElement('#energy-view .energy-card:nth-child(2) .energy-value-large',
+                this.formatEnergy(data.consumption.today));
+            this.updateElement('#energy-view .energy-card:nth-child(3) .energy-value-large',
+                this.formatEnergy(data.consumption.monthly));
         }
         
-        // Update chart
         if (data.chart && window.dashboard) {
             this.updateEnergyChart(data.chart);
         }
         
-        // Update categories
         if (data.category) {
             this.updateEnergyCategories(data.category);
         }
@@ -837,10 +682,10 @@ class WebSocketDataHandlers {
         
         if (!window.dashboard || !chartData) return;
         
-        // Convert consumption values from watts to kW if needed
+        // Все точки переводим в кВт одинаково — иначе на одной оси окажутся Вт и кВт
         const consumption = chartData.consumption || [];
-        const values = consumption.map(w => w >= 1000 ? (w / 1000).toFixed(2) : w);
-        
+        const values = consumption.map(w => (Number(w) || 0) / 1000);
+
         // Generate time labels from start_time and granularity
         const startTime = chartData.start_time * 1000; // Convert to milliseconds
         const granularity = chartData.granularity * 1000; // Convert to milliseconds
@@ -856,40 +701,26 @@ class WebSocketDataHandlers {
             }));
         }
         
+        // Запоминаем последние реальные данные: их переиспользуют
+        // обновление графика по кнопке и модальное окно потребления
+        window.dashboard.lastEnergyChartData = { labels, values };
+
         const chartInstance = window.dashboard.getChartInstance('energy-page-chart');
-        
+
         if (chartInstance) {
-            // Update existing chart
             chartInstance.data.labels = labels;
             chartInstance.data.datasets[0].data = values;
             chartInstance.update();
         } else {
-            // Create new chart
-            const chartOptions = {
-                showLegend: false,
-                yAxisTitle: 'Потребление (kW)',
-                xAxisTitle: 'Время'
-            };
-            
-            const chartDataForCreation = {
-                labels: labels,
-                datasets: [{
-                    label: 'Потребление (kW)',
-                    data: values,
-                    borderColor: '#667eea',
-                    backgroundColor: 'rgba(102, 126, 234, 0.1)',
-                    borderWidth: 2,
-                    fill: true,
-                    tension: 0.4
-                }]
-            };
-            
-            window.dashboard.createUniversalChart('energy-page-chart', chartDataForCreation, chartOptions);
+            window.dashboard.createUniversalChart(
+                'energy-page-chart',
+                window.dashboard.buildEnergyChartData(labels, values),
+                window.dashboard.buildEnergyChartOptions()
+            );
         }
     }
 
     updateEnergyCategories(categories) {
-        // Find energy categories container in energy view
         const container = document.querySelector('#energy-categories');
         
         if (!container) {
@@ -897,19 +728,14 @@ class WebSocketDataHandlers {
             return;
         }
         
-        // Clear existing categories
         container.innerHTML = '';
         
-        // Add new categories
         categories.forEach(cat => {
             const catEl = document.createElement('div');
             catEl.className = 'device-energy-item';
             
-            // Convert watts to kW if needed
-            const consumption = cat.consumption >= 1000 ? 
-                (cat.consumption / 1000).toFixed(1) + ' kW' : 
-                cat.consumption + ' Вт';
-            
+            const consumption = this.formatPower(cat.consumption);
+
             catEl.innerHTML = `
                 <i class="fas ${cat.icon}"></i>
                 <span>${cat.description}</span>
@@ -920,146 +746,41 @@ class WebSocketDataHandlers {
         });
     }
 
-    // Notifications page data handler
     handleNotificationsData(data) {
         console.log('Handling notifications data:', data);
         
-        // Check if we have actual data from WebSocket
-        if (!data || !data.notifications) {
-            console.warn('No notifications data received');
-            // Show empty state
-            if (window.notificationsSystem) {
-                window.notificationsSystem.notifications = [];
-                window.notificationsSystem.renderNotifications();
-            }
+        if (!window.notificationsSystem) {
+            console.warn('Notifications system is not initialised yet');
             return;
         }
-        
-        if (data.notifications) {
-            // Update the notification system with real data
-            if (window.notificationsSystem) {
-                // Convert server notification format to internal format
-                const convertedNotifications = data.notifications.map(notif => ({
-                    id: notif.timestamp?.toString() || Math.random().toString(),
-                    type: notif.type || 'System',
-                    message: notif.message,
-                    severity: notif.severity || 4,
-                    occurredAt: notif.occurred_at * 1000, // Convert from unix timestamp to milliseconds
-                    isViewed: notif.is_viewed || false,
-                    deviceId: notif.device_id || null
-                }));
-                
-                // Update the notifications system
-                window.notificationsSystem.notifications = convertedNotifications;
-                window.notificationsSystem.renderNotifications();
-                // Don't call updateNotificationCounter() here - it should only be updated from join_msg
-            }
-            
-            // Also update manually for redundancy
-            this.updateNotificationsManually(data.notifications);
-        }
+
+        const incoming = Array.isArray(data?.notifications) ? data.notifications : [];
+
+        // Единственная точка отрисовки — NotificationsSystem.renderNotifications().
+        // occurredAt держим в миллисекундах: так же, как читают markAsRead/dismissNotification.
+        window.notificationsSystem.notifications = incoming.map(notif => ({
+            id: `${notif.occurred_at}-${notif.device_id || ''}`,
+            type: notif.type || 'Уведомление',
+            message: notif.message,
+            severity: typeof notif.severity === 'number' ? notif.severity : 4,
+            occurredAt: notif.occurred_at * 1000, // сервер отдаёт unix-секунды
+            isViewed: notif.is_viewed || false,
+            deviceId: notif.device_id || null
+        }));
+
+        window.notificationsSystem.renderNotifications();
+        // Счётчик непрочитанных приходит из join_msg — здесь его не пересчитываем
     }
 
-    updateNotificationsManually(notifications) {
-        console.log('Manually updating notifications:', notifications);
-        
-        // Find all notifications containers (there are duplicates in HTML)
-        const containers = document.querySelectorAll('#notifications-list, .notifications-list');
-        
-        if (containers.length === 0) {
-            console.warn('Notifications container not found. Tried: #notifications-list, .notifications-list');
-            return;
-        }
-        
-        console.log(`Found ${containers.length} notification containers`);
-        
-        // Clear and populate all containers
-        containers.forEach(container => {
-            // Clear existing notifications
-            container.innerHTML = '';
-            
-            if (!notifications || notifications.length === 0) {
-                container.innerHTML = `
-                    <div class="notification-empty">
-                        <i class="fas fa-bell-slash"></i>
-                        <h3>Нет уведомлений</h3>
-                        <p>По выбранному фильтру уведомлений не найдено.</p>
-                    </div>
-                `;
-                return;
-            }
-            
-            // Add new notifications
-            notifications.forEach(notification => {
-                const notificationEl = document.createElement('div');
-                notificationEl.className = `notification-item ${!notification.is_viewed ? 'unread' : ''} severity-${notification.severity}`;
-                
-                const timeStr = this.formatNotificationTime(notification.occurred_at);
-                
-                notificationEl.innerHTML = `
-                    <div class="notification-header">
-                        <div class="notification-type">${notification.type || 'Уведомление'}</div>
-                        <div class="notification-time">${timeStr}</div>
-                    </div>
-                    <div class="notification-message">${notification.message}</div>
-                    ${notification.device_id ? `<div class="notification-device">Устройство: ${notification.device_id}</div>` : ''}
-                    <div class="notification-actions">
-                        ${!notification.is_viewed ? `<button class="btn-mark-read" data-timestamp="${notification.occurred_at}">Отметить как прочитанное</button>` : ''}
-                        <button class="btn-dismiss" data-timestamp="${notification.occurred_at}">Скрыть</button>
-                    </div>
-                `;
-                
-                container.appendChild(notificationEl);
-            });
-        });
-        
-        console.log(`Rendered ${notifications.length} notifications to ${containers.length} containers`);
-    }
-
-    getSeverityClass(severity) {
-        if (severity <= 1) return 'severity-critical';
-        if (severity <= 2) return 'severity-warning';
-        if (severity <= 3) return 'severity-info';
-        return 'severity-normal';
-    }
-
-    getNotificationIcon(type) {
-        const iconMap = {
-            'error': 'fa-exclamation-circle',
-            'warning': 'fa-exclamation-triangle',
-            'info': 'fa-info-circle',
-            'success': 'fa-check-circle',
-            'device': 'fa-plug',
-            'security': 'fa-shield-alt',
-            'climate': 'fa-thermometer-half',
-            'energy': 'fa-bolt'
-        };
-        return iconMap[type] || 'fa-bell';
-    }
-
-    formatNotificationTime(timestamp) {
-        const date = new Date(timestamp * 1000);
-        const now = new Date();
-        const diff = Math.floor((now - date) / 1000);
-        
-        if (diff < 60) return 'только что';
-        if (diff < 3600) return `${Math.floor(diff / 60)} мин назад`;
-        if (diff < 86400) return `${Math.floor(diff / 3600)} ч назад`;
-        return date.toLocaleDateString();
-    }
-
-    // Automation page data handler
     handleAutomationData(data) {
         console.log('Handling automation data:', data);
         
         if (data.tasks) {
-            // Clear existing content
             const automationList = document.querySelector('#automation-list');
             if (automationList) {
                 automationList.innerHTML = '';
             }
             
-            // Generate new automation cards
             data.tasks.forEach(task => {
                 this.generateAutomationCard(task);
             });
@@ -1093,36 +814,9 @@ class WebSocketDataHandlers {
         automationList.insertAdjacentHTML('beforeend', cardHTML);
     }
 
-    updateAutomationTasks(tasks) {
-        const container = document.querySelector('#automation-view .automation-list');
-        if (!container) return;
-        
-        tasks.forEach(task => {
-            const taskEl = container.querySelector(`[data-automation="${task.id}"]`);
-            if (taskEl) {
-                const nameEl = taskEl.querySelector('.automation-header h3');
-                const descEl = taskEl.querySelector('.automation-description');
-                const toggleEl = taskEl.querySelector('.toggle-btn');
-                const statusEl = taskEl.querySelector('.automation-status span:last-child');
-                const statusIndicator = taskEl.querySelector('.status-indicator');
-                
-                if (nameEl) nameEl.textContent = task.name;
-                if (descEl) descEl.textContent = task.description;
-                if (toggleEl) toggleEl.classList.toggle('off', !task.is_enabled);
-                if (statusEl) statusEl.textContent = task.is_enabled ? 'Активен' : 'Неактивен';
-                if (statusIndicator) {
-                    statusIndicator.classList.toggle('active', task.is_enabled);
-                    statusIndicator.classList.toggle('inactive', !task.is_enabled);
-                }
-            }
-        });
-    }
-
-    // Weather page data handler
     handleWeatherData(data) {
         console.log('Handling weather data:', data);
         
-        // Check if we have actual data from WebSocket
         if (!data || !data.current && !data.forecast_day && !data.forecast_week) {
             console.warn('No weather data received, hiding page or showing empty state');
             return;
@@ -1144,13 +838,8 @@ class WebSocketDataHandlers {
     updateCurrentWeather(current, tempUnit = 'C') {
         this.updateElement('#weather-view .weather-location span', current.location_name);
         
-        // Update temperature - find the span with class .temp-value
         const tempElement = document.querySelector('#weather-view .temp-value');
         console.log('Temperature element found:', tempElement);
-        
-        // Debug: check all temp-related elements
-        const allTempElements = document.querySelectorAll('#weather-view .temp-value, #weather-view #current-temp, #weather-view .weather-temp');
-        console.log('All temp-related elements:', allTempElements);
         
         if (tempElement) {
             tempElement.textContent = `${current.temp_current}°${tempUnit}`;
@@ -1175,14 +864,12 @@ class WebSocketDataHandlers {
             }
         }
         
-        // Update weather icon if provided
         if (current.icon) {
             const weatherIconContainer = document.querySelector('#weather-view .weather-icon');
             if (weatherIconContainer) {
                 const iconClass = this.getWeatherIcon(current.icon);
                 const animationClass = this.getWeatherAnimationClass(current.icon);
                 
-                // Update the icon and animation class
                 weatherIconContainer.className = `weather-icon ${animationClass}`;
                 weatherIconContainer.innerHTML = `<i class="fas ${iconClass}"></i>`;
                 console.log('Updated weather icon:', current.icon, 'with class:', iconClass, 'and animation:', animationClass);
@@ -1207,17 +894,14 @@ class WebSocketDataHandlers {
         const hourlyForecast = document.querySelector('#hourly-forecast');
         if (!hourlyForecast) return;
         
-        // Clear existing content
         hourlyForecast.innerHTML = '';
         
-        // Determine number of items to show based on screen size
         const isMobile = window.innerWidth <= 768;
         const maxItems = isMobile ? 4 : 8;
         
         // Calculate step to evenly distribute items across 24 hours
         const step = Math.max(1, Math.floor(forecast.length / maxItems));
         
-        // Generate hourly forecast items
         for (let i = 0; i < maxItems && i * step < forecast.length; i++) {
             const itemIndex = i * step;
             const item = forecast[itemIndex];
@@ -1243,10 +927,8 @@ class WebSocketDataHandlers {
         const dailyForecast = document.querySelector('#daily-forecast');
         if (!dailyForecast) return;
         
-        // Clear existing content
         dailyForecast.innerHTML = '';
         
-        // Generate daily forecast items
         forecast.forEach((item, index) => {
             const date = new Date(item.timestamp * 1000);
             const dayName = index === 0 ? 'Сегодня' : 
@@ -1273,6 +955,18 @@ class WebSocketDataHandlers {
 
     getWeatherIcon(iconCode) {
         const iconMap = {
+            // Словарь сервера: поле icon отдаётся строкой ("sun" и т.п.),
+            // конкретные значения задаются в page_handler.go
+            'sun': 'fa-sun',
+            'moon': 'fa-moon',
+            'cloud': 'fa-cloud',
+            'cloud-sun': 'fa-cloud-sun',
+            'cloud-moon': 'fa-cloud-moon',
+            'rain': 'fa-cloud-rain',
+            'storm': 'fa-bolt',
+            'snow': 'fa-snowflake',
+            'fog': 'fa-smog',
+            // Коды OpenWeather — на случай перехода сервера на них
             '01d': 'fa-sun',
             '01n': 'fa-moon',
             '02d': 'fa-cloud-sun',
@@ -1297,8 +991,18 @@ class WebSocketDataHandlers {
     }
 
     getWeatherAnimationClass(iconCode) {
-        // Map weather icon codes to animation classes
         const animationMap = {
+            // Словарь сервера
+            'sun': 'animated-sun',
+            'moon': 'animated-moon',
+            'cloud': 'animated-cloud',
+            'cloud-sun': 'animated-cloud',
+            'cloud-moon': 'animated-cloud',
+            'rain': 'animated-rain',
+            'storm': 'animated-lightning',
+            'snow': 'animated-snow',
+            'fog': 'animated-fog',
+            // Коды OpenWeather
             '01d': 'animated-sun',
             '01n': 'animated-moon',
             '02d': 'animated-cloud',
@@ -1322,7 +1026,6 @@ class WebSocketDataHandlers {
         return animationMap[iconCode] || 'animated-cloud';
     }
 
-    // Utility functions
     updateElement(selector, value) {
         const element = document.querySelector(selector);
         if (element) {
@@ -1330,37 +1033,32 @@ class WebSocketDataHandlers {
         }
     }
 
-    getSafetyModeText(mode) {
-        const modes = {
-            'active': 'Активен',
-            'disabled': 'Выключен',
-            'night': 'Ночной режим'
-        };
-        return modes[mode] || mode;
+    // Сервер отдаёт яркость байтом 0-255, интерфейс работает в процентах
+    brightnessToPercent(raw) {
+        const num = Number(raw);
+        const byte = Number.isFinite(num) ? Math.max(0, Math.min(255, num)) : 0;
+        return Math.max(0, Math.min(100, Math.round((byte / 255) * 100)));
     }
 
-    updateActivityFeed(activities) {
-        const feedContainer = document.querySelector('.activity-feed') || document.querySelector('.activities-list');
-        if (!feedContainer) return;
-        
-        feedContainer.innerHTML = '';
-        activities.forEach(activity => {
-            const item = document.createElement('div');
-            item.className = 'activity-item';
-            
-            const time = new Date(activity.timestamp * 1000);
-            const timeStr = this.formatRelativeTime(time);
-            
-            item.innerHTML = `
-                <i class="fas ${activity.icon}"></i>
-                <div class="activity-content">
-                    <p>${activity.description}</p>
-                    <span class="activity-time">${timeStr}</span>
-                </div>
-            `;
-            
-            feedContainer.appendChild(item);
-        });
+    // {r,g,b} -> #rrggbb, отсутствующие компоненты считаем белым
+    rgbToHex(color) {
+        const toHex = (v) => {
+            const num = typeof v === 'number' ? Math.max(0, Math.min(255, v)) : 255;
+            return num.toString(16).padStart(2, '0');
+        };
+        const c = color || {};
+        return `#${toHex(c.r)}${toHex(c.g)}${toHex(c.b)}`;
+    }
+
+    // Мгновенная мощность: Вт, при больших значениях — кВт с явной подписью
+    formatPower(watts) {
+        const value = Number(watts) || 0;
+        return value >= 1000 ? `${(value / 1000).toFixed(2)} кВт` : `${Math.round(value)} Вт`;
+    }
+
+    // Накопленное потребление всегда в кВт·ч: единица не переключается внутри одного показателя
+    formatEnergy(wattHours) {
+        return `${((Number(wattHours) || 0) / 1000).toFixed(1)} кВт·ч`;
     }
 
     updateQuickActions(actions) {
@@ -1425,5 +1123,4 @@ class WebSocketDataHandlers {
     }
 }
 
-// Export for use in other modules
 window.WebSocketDataHandlers = WebSocketDataHandlers;
