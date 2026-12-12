@@ -3911,18 +3911,19 @@ body {
         grid-template-columns: 1fr;
     }
     
+    /* Четыре карточки делят ширину поровну и не распирают блок до прокрутки */
     .hourly-forecast {
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 0.5rem;
     }
-    
+
     .hourly-forecast .hour-item:nth-child(n+5) {
         display: none;
     }
-    
+
     .hour-item {
-        padding: 1rem 0.75rem;
-        min-width: 80px;
+        padding: 1rem 0.25rem;
+        min-width: 0;
     }
     
     .hour-time {
