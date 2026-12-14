@@ -248,9 +248,11 @@ class ConnectionManager {
             tempEl.textContent = `${weather.temp_current}°${weather.temp_unit}`;
         }
 
-        const iconEl = widget.querySelector('i');
+        const iconEl = widget.querySelector('.weather-svg');
         if (iconEl && window.wsDataHandlers) {
-            iconEl.className = `fas ${window.wsDataHandlers.getWeatherIcon(weather.icon)}`;
+            const { src, label } = window.wsDataHandlers.getWeatherCondition(weather.weather_code, weather.is_day);
+            iconEl.src = src;
+            iconEl.alt = iconEl.title = label;
         }
     }
 

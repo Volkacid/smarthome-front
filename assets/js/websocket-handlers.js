@@ -39,6 +39,42 @@ const THERMOSTAT_MODES = {
     255: 'disabled'
 };
 
+// Иконки погоды — Meteocons (MIT), анимация встроена в сами SVG
+const WEATHER_ICONS_URL = 'https://cdn.jsdelivr.net/npm/@bybas/weather-icons@2.0.0/production/fill/all/';
+
+// Код погоды WMO 4677 в варианте Open-Meteo -> [иконка, подпись].
+// {dn} заменяется на day/night по признаку is_day
+const WMO_WEATHER = {
+    0: ['clear-{dn}', 'Ясно'],
+    1: ['partly-cloudy-{dn}', 'Преимущественно ясно'],
+    2: ['partly-cloudy-{dn}', 'Переменная облачность'],
+    3: ['overcast', 'Пасмурно'],
+    45: ['fog', 'Туман'],
+    48: ['fog', 'Туман с изморозью'],
+    51: ['drizzle', 'Слабая морось'],
+    53: ['drizzle', 'Морось'],
+    55: ['drizzle', 'Сильная морось'],
+    56: ['sleet', 'Слабая ледяная морось'],
+    57: ['sleet', 'Ледяная морось'],
+    61: ['rain', 'Небольшой дождь'],
+    63: ['rain', 'Дождь'],
+    65: ['rain', 'Сильный дождь'],
+    66: ['sleet', 'Небольшой ледяной дождь'],
+    67: ['sleet', 'Ледяной дождь'],
+    71: ['snow', 'Небольшой снег'],
+    73: ['snow', 'Снег'],
+    75: ['snow', 'Сильный снег'],
+    77: ['snow', 'Снежная крупа'],
+    80: ['partly-cloudy-{dn}-rain', 'Небольшой ливень'],
+    81: ['partly-cloudy-{dn}-rain', 'Ливень'],
+    82: ['partly-cloudy-{dn}-rain', 'Сильный ливень'],
+    85: ['partly-cloudy-{dn}-snow', 'Снегопад'],
+    86: ['partly-cloudy-{dn}-snow', 'Сильный снегопад'],
+    95: ['thunderstorms-rain', 'Гроза'],
+    96: ['thunderstorms-rain', 'Гроза с градом'],
+    99: ['thunderstorms-rain', 'Сильная гроза с градом']
+};
+
 class WebSocketDataHandlers {
     constructor() {
         this.pageHandlers = {
@@ -810,45 +846,14 @@ class WebSocketDataHandlers {
 
     updateCurrentWeather(current, tempUnit = 'C') {
         this.updateElement('#weather-view .weather-location span', current.location_name);
+        this.updateElement('#weather-view .temp-value', this.formatTemperature(current.temp_current, tempUnit));
 
-        const tempElement = document.querySelector('#weather-view .temp-value');
-        console.log('Temperature element found:', tempElement);
+        const iconContainer = document.querySelector('#weather-view .weather-icon');
+        if (iconContainer) {
+            iconContainer.innerHTML = this.weatherIconHtml(current.weather_code, current.is_day);
+        }
+        this.updateElement('#weather-view .weather-condition', this.getWeatherCondition(current.weather_code).label);
 
-        if (tempElement) {
-            tempElement.textContent = this.formatTemperature(current.temp_current, tempUnit);
-            console.log('Updated temperature to:', tempElement.textContent);
-        } else {
-            // Fallback: try to find by ID
-            const tempById = document.querySelector('#weather-view #current-temp');
-            console.log('Temperature by ID found:', tempById);
-            if (tempById) {
-                tempById.textContent = `${current.temp_current}°${tempUnit}`;
-                console.log('Updated temperature using #current-temp');
-            } else {
-                // Try to find the container and update it
-                const weatherTempContainer = document.querySelector('#weather-view .weather-temp');
-                console.log('Weather temp container found:', weatherTempContainer);
-                if (weatherTempContainer) {
-                    weatherTempContainer.innerHTML = `<span class="temp-value">${current.temp_current}°${tempUnit}</span><span class="temp-feels">Ощущается как ${current.temp_current}°${tempUnit}</span>`;
-                    console.log('Updated temperature by creating structure in .weather-temp');
-                } else {
-                    console.error('Could not find any temperature element');
-                }
-            }
-        }
-        
-        if (current.icon) {
-            const weatherIconContainer = document.querySelector('#weather-view .weather-icon');
-            if (weatherIconContainer) {
-                const iconClass = this.getWeatherIcon(current.icon);
-                const animationClass = this.getWeatherAnimationClass(current.icon);
-                
-                weatherIconContainer.className = `weather-icon ${animationClass}`;
-                weatherIconContainer.innerHTML = `<i class="fas ${iconClass}"></i>`;
-                console.log('Updated weather icon:', current.icon, 'with class:', iconClass, 'and animation:', animationClass);
-            }
-        }
-        
         // Convert visibility from meters to kilometers if >= 100
         const visibility = current.visibility >= 100 ? 
             `${(current.visibility / 1000).toFixed(1)} км` : 
@@ -884,9 +889,7 @@ class WebSocketDataHandlers {
             const hourItemHTML = `
                 <div class="hour-item">
                     <div class="hour-time">${time}</div>
-                    <div class="hour-icon animated-cloud">
-                        <i class="fas ${this.getWeatherIcon(item.icon)}"></i>
-                    </div>
+                    <div class="hour-icon">${this.weatherIconHtml(item.weather_code, item.is_day)}</div>
                     <div class="hour-temp">${Math.round(item.temperature)}°</div>
                     <div class="day-precip"><i class="fas fa-tint"></i> ${item.rain_chance}%</div>
                 </div>
@@ -911,9 +914,7 @@ class WebSocketDataHandlers {
             const dayItemHTML = `
                 <div class="day-item">
                     <div class="day-name">${dayName}</div>
-                    <div class="day-icon animated-cloud">
-                        <i class="fas ${this.getWeatherIcon(item.icon)}"></i>
-                    </div>
+                    <div class="day-icon">${this.weatherIconHtml(item.weather_code)}</div>
                     <div class="day-temps">
                         <span class="day-high">${Math.round(item.temperature)}°</span>
                         <span class="day-low">${Math.round(item.temperature_min)}°</span>
@@ -926,77 +927,15 @@ class WebSocketDataHandlers {
         });
     }
 
-    getWeatherIcon(iconCode) {
-        const iconMap = {
-            // Словарь сервера: поле icon отдаётся строкой ("sun" и т.п.),
-            // конкретные значения задаются в page_handler.go
-            'sun': 'fa-sun',
-            'moon': 'fa-moon',
-            'cloud': 'fa-cloud',
-            'cloud-sun': 'fa-cloud-sun',
-            'cloud-moon': 'fa-cloud-moon',
-            'rain': 'fa-cloud-rain',
-            'storm': 'fa-bolt',
-            'snow': 'fa-snowflake',
-            'fog': 'fa-smog',
-            // Коды OpenWeather — на случай перехода сервера на них
-            '01d': 'fa-sun',
-            '01n': 'fa-moon',
-            '02d': 'fa-cloud-sun',
-            '02n': 'fa-cloud-moon',
-            '03d': 'fa-cloud',
-            '03n': 'fa-cloud',
-            '04d': 'fa-cloud',
-            '04n': 'fa-cloud',
-            '09d': 'fa-cloud-rain',
-            '09n': 'fa-cloud-rain',
-            '10d': 'fa-cloud-rain',
-            '10n': 'fa-cloud-rain',
-            '11d': 'fa-bolt',
-            '11n': 'fa-bolt',
-            '13d': 'fa-snowflake',
-            '13n': 'fa-snowflake',
-            '50d': 'fa-smog',
-            '50n': 'fa-smog'
-        };
-        
-        return iconMap[iconCode] || 'fa-cloud';
+    // Неизвестный код получает честную иконку «нет данных», а не правдоподобное облако
+    getWeatherCondition(code, isDay = true) {
+        const [icon, label] = WMO_WEATHER[code] || ['not-available', 'Нет данных'];
+        return { src: `${WEATHER_ICONS_URL}${icon.replace('{dn}', isDay ? 'day' : 'night')}.svg`, label };
     }
 
-    getWeatherAnimationClass(iconCode) {
-        const animationMap = {
-            // Словарь сервера
-            'sun': 'animated-sun',
-            'moon': 'animated-moon',
-            'cloud': 'animated-cloud',
-            'cloud-sun': 'animated-cloud',
-            'cloud-moon': 'animated-cloud',
-            'rain': 'animated-rain',
-            'storm': 'animated-lightning',
-            'snow': 'animated-snow',
-            'fog': 'animated-fog',
-            // Коды OpenWeather
-            '01d': 'animated-sun',
-            '01n': 'animated-moon',
-            '02d': 'animated-cloud',
-            '02n': 'animated-cloud',
-            '03d': 'animated-cloud',
-            '03n': 'animated-cloud',
-            '04d': 'animated-cloud',
-            '04n': 'animated-cloud',
-            '09d': 'animated-rain',
-            '09n': 'animated-rain',
-            '10d': 'animated-rain',
-            '10n': 'animated-rain',
-            '11d': 'animated-lightning',
-            '11n': 'animated-lightning',
-            '13d': 'animated-snow',
-            '13n': 'animated-snow',
-            '50d': 'animated-fog',
-            '50n': 'animated-fog'
-        };
-        
-        return animationMap[iconCode] || 'animated-cloud';
+    weatherIconHtml(code, isDay) {
+        const { src, label } = this.getWeatherCondition(code, isDay);
+        return `<img class="weather-svg" src="${src}" alt="${label}" title="${label}">`;
     }
 
     updateElement(selector, value) {

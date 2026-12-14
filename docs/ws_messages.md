@@ -15,7 +15,8 @@
 					"weather": {
 										"temp_current": int16,
 										"temp_unit": string, //C,F
-										"icon": string,
+										"weather_code": uint8, //код погоды WMO 4677, как в Open-Meteo
+										"is_day": bool, //false — ночная иконка (луна вместо солнца)
 					},
 					"unread_notifications": int16,
 	},
@@ -236,17 +237,19 @@
 							"humidity": uint8,
 							"wind": uint16, //км\ч
 							"pressure": uint16,
-							"icon": string,
+							"weather_code": uint8, //код погоды WMO 4677, как в Open-Meteo
+							"is_day": bool, //false — ночная иконка (луна вместо солнца)
 			},
 			"forecast_day": [{
 						"timestamp": int64, //unix time
-						"icon": string,
+						"weather_code": uint8,
+						"is_day": bool,
 						"rain_chance": uint8,
 						"temperature": float32,
 			}], //каждый час
 			"forecast_week": [{
 						"timestamp": int64, //unix time
-						"icon": string,
+						"weather_code": uint8, //иконка всегда дневная
 						"rain_chance": uint8,
 						"temperature": float32,
 						"temperature_min": float32,
