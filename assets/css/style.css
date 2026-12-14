@@ -1984,8 +1984,8 @@ body {
     position: absolute !important;
     top: -10px !important;
     right: -10px !important;
-    background: #ff4757 !important;
-    color: white !important;
+    background: #ff4757;
+    color: white;
     border-radius: 50% !important;
     padding: 2px 6px !important;
     font-size: 0.7em !important;
@@ -1998,6 +1998,11 @@ body {
     justify-content: center !important;
     line-height: 1 !important;
     z-index: 10 !important;
+}
+
+/* display выше задан с !important, поэтому сам атрибут hidden счётчик не прячет */
+.notification-badge[hidden] {
+    display: none !important;
 }
 
 .menu-item {
@@ -2013,6 +2018,8 @@ body {
     display: inline-block;
 }
 
+/* Цвет счётчика — по самому важному непрочитанному, как у карточек уведомлений.
+   Без класса (число из join_msg, важность неизвестна) — красный */
 .notification-badge.severity-0,
 .notification-badge.severity-1 {
     background: #ff4757; /* Red for critical */
@@ -2026,11 +2033,13 @@ body {
 .notification-badge.severity-4,
 .notification-badge.severity-5 {
     background: #ffd700; /* Yellow for info */
+    color: #1a1a1a;
 }
 
 .notification-badge.severity-6,
 .notification-badge.severity-7 {
-    background: #667eea; /* Default blue for low priority */
+    background: var(--accent-color);
+    color: var(--accent-contrast);
 }
 
 /* Notifications Page Styles */

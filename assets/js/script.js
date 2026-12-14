@@ -262,14 +262,10 @@ class ConnectionManager {
 
     updateNotificationBadge(count) {
         const badge = document.getElementById('notification-badge');
-        if (badge) {
-            if (count > 0) {
-                badge.textContent = count;
-                badge.style.display = 'inline-block';
-            } else {
-                badge.style.display = 'none';
-            }
-        }
+        if (!badge) return;
+
+        badge.textContent = count;
+        badge.hidden = !(count > 0);
     }
 
     handleWebSocketDisconnection(event) {
@@ -3419,52 +3415,14 @@ class NotificationsSystem {
             return;
         }
         
-        // Подсчитываем непрочитанные уведомления и находим самое важное
-        let unreadCount = 0;
-        let highestSeverity = 0;
-        
-        for (let i = 0; i < this.notifications.length; i++) {
-            if (!this.notifications[i].isViewed) {
-                unreadCount++;
-                // Находим самое высокое severity (меньше число = важнее)
-                if (highestSeverity === 0 || this.notifications[i].severity < highestSeverity) {
-                    highestSeverity = this.notifications[i].severity;
-                }
-            }
-        }
-        
-        console.log(`Updating counter: ${unreadCount} unread out of ${this.notifications.length} total, highest severity: ${highestSeverity}`);
-        
-        // Обновляем счетчик
-        if (unreadCount > 0) {
-            badge.textContent = unreadCount.toString();
-            badge.style.display = 'inline-block';
-            badge.style.visibility = 'visible';
-            
-            // Подкрашиваем по severity
-            badge.className = 'notification-badge';
-            if (highestSeverity <= 1) {
-                badge.classList.add('severity-critical'); // Критическое
-                badge.style.backgroundColor = '#dc3545'; // Красный
-            } else if (highestSeverity <= 2) {
-                badge.classList.add('severity-warning'); // Предупреждение
-                badge.style.backgroundColor = '#ffc107'; // Желтый
-            } else if (highestSeverity <= 3) {
-                badge.classList.add('severity-info'); // Информационное
-                badge.style.backgroundColor = '#17a2b8'; // Синий
-            } else {
-                badge.classList.add('severity-low'); // Низкий приоритет
-                badge.style.backgroundColor = '#6c757d'; // Серый
-            }
-            
-            console.log(`Badge updated: ${unreadCount} with severity ${highestSeverity}`);
-        } else {
-            badge.style.display = 'none';
-            badge.style.visibility = 'hidden';
-            badge.textContent = '0';
-            badge.className = 'notification-badge';
-            badge.style.backgroundColor = '';
-            console.log('Badge hidden - all notifications read');
+        const unread = this.notifications.filter(n => !n.isViewed);
+        badge.textContent = unread.length;
+        badge.hidden = unread.length === 0;
+
+        // Цвет задаёт CSS по классу самого важного непрочитанного: меньше число — важнее
+        badge.className = 'notification-badge';
+        if (unread.length > 0) {
+            badge.classList.add(`severity-${Math.min(...unread.map(n => n.severity))}`);
         }
     }
 }
