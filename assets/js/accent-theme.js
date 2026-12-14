@@ -1,6 +1,7 @@
 // Акцентный цвет интерфейса — цвет ленты, который сервер присылает в join_msg и accent_color_msg.
 // Палитра считается сразу для обеих тем и кладётся отдельным <style>, поэтому при смене темы
-// пересчитывать нечего. Последний цвет хранится в localStorage, чтобы не мигать дефолтным при загрузке
+// пересчитывать нечего. Последний цвет хранится в localStorage, чтобы не мигать дефолтным при загрузке.
+// Плавный переход к новому цвету делает CSS: основные переменные зарегистрированы через @property в style.css
 
 const ACCENT_STORAGE_KEY = 'accentColor';
 const WHITE_RGB = [255, 255, 255];
@@ -123,10 +124,10 @@ function buildPalette(rgb, theme) {
     const endRgb = oklchToRgb({ l: shade(fill.l, 0.1), c: fill.c * 0.9, h: neighbourHue(fill.h) });
 
     const vars = {
-        '--accent-rgb': fillRgb.join(', '),
+        '--accent-color': toCss(fillRgb),
         '--accent-hover': toCss(oklchToRgb({ ...fill, l: shade(fill.l, 0.06) })),
         '--accent-end': toCss(endRgb),
-        '--accent-contrast-rgb': readableOn(fillRgb, endRgb).join(', '),
+        '--accent-contrast': toCss(readableOn(fillRgb, endRgb)),
         '--accent-text': toCss(oklchToRgb(text))
     };
 
@@ -134,8 +135,9 @@ function buildPalette(rgb, theme) {
         const from = { ...base, l: Math.max(base.l, 0.25) };
         const fromRgb = oklchToRgb(from);
         const toRgb = oklchToRgb({ l: from.l - 0.1, c: from.c * 0.9, h: neighbourHue(from.h) });
-        vars['--bg-primary'] = `linear-gradient(135deg, ${toCss(fromRgb)} 0%, ${toCss(toRgb)} 100%)`;
-        vars['--on-bg-rgb'] = readableOn(fromRgb, toRgb).join(', ');
+        vars['--bg-from'] = toCss(fromRgb);
+        vars['--bg-to'] = toCss(toRgb);
+        vars['--on-bg'] = toCss(readableOn(fromRgb, toRgb));
     }
 
     return vars;

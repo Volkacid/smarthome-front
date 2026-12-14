@@ -122,7 +122,7 @@
 
 .toast-loading {
     border-left-color: var(--accent-color);
-    background: linear-gradient(to right, rgba(var(--accent-rgb), 0.05), transparent), var(--toast-bg);
+    background: linear-gradient(to right, rgb(from var(--accent-color) r g b / 0.05), transparent), var(--toast-bg);
 }
 
 .toast-loading .toast-icon {
@@ -186,7 +186,7 @@
 }
 
 [data-theme="dark"] .toast-loading {
-    background: linear-gradient(to right, rgba(var(--accent-rgb), 0.15), transparent), var(--toast-bg);
+    background: linear-gradient(to right, rgb(from var(--accent-color) r g b / 0.15), transparent), var(--toast-bg);
 }
 
 [data-theme="dark"] .toast-close:hover {

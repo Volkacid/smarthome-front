@@ -1,8 +1,19 @@
 /* CSS Variables for Theming */
-/* Акцентные цвета и фон светлой темы переопределяет accent-theme.js по цвету с сервера */
+/* Акцентные цвета и фон светлой темы переопределяет accent-theme.js по цвету с сервера.
+   Основные из них зарегистрированы как <color>: такую переменную браузер умеет плавно
+   анимировать, поэтому новый цвет перетекает, а не переключается скачком.
+   initial-value — палитра для цвета по умолчанию #667eea */
+@property --accent-color { syntax: '<color>'; inherits: true; initial-value: #667eea; }
+@property --accent-hover { syntax: '<color>'; inherits: true; initial-value: #566bd5; }
+@property --accent-end { syntax: '<color>'; inherits: true; initial-value: #814fad; }
+@property --accent-text { syntax: '<color>'; inherits: true; initial-value: #667eea; }
+@property --accent-contrast { syntax: '<color>'; inherits: true; initial-value: #fff; }
+@property --bg-from { syntax: '<color>'; inherits: true; initial-value: #667eea; }
+@property --bg-to { syntax: '<color>'; inherits: true; initial-value: #814fad; }
+
 :root {
-    --bg-primary: linear-gradient(135deg, #667eea 0%, #814fad 100%);
-    --on-bg-rgb: 255, 255, 255;
+    --bg-primary: linear-gradient(135deg, var(--bg-from) 0%, var(--bg-to) 100%);
+    --on-bg: #fff;
     --bg-secondary: rgba(255, 255, 255, 0.95);
     --bg-card: rgba(255, 255, 255, 0.95);
     --bg-overlay: rgba(255, 255, 255, 0.1);
@@ -11,13 +22,8 @@
     --text-muted: #999;
     --border-color: rgba(255, 255, 255, 0.2);
     --shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-    --accent-rgb: 102, 126, 234;
-    --accent-color: rgb(var(--accent-rgb));
-    --accent-hover: #566bd5;
-    --accent-end: #814fad;
-    --accent-contrast-rgb: 255, 255, 255;
-    --accent-contrast: rgb(var(--accent-contrast-rgb));
-    --accent-text: #667eea;
+    transition: --accent-color 0.6s ease, --accent-hover 0.6s ease, --accent-end 0.6s ease,
+                --accent-text 0.6s ease, --accent-contrast 0.6s ease, --bg-from 0.6s ease, --bg-to 0.6s ease;
 }
 
 [data-theme="dark"] {
@@ -145,7 +151,7 @@ body {
 }
 
 .menu-item.active {
-    background: rgba(var(--accent-rgb), 0.15);
+    background: rgb(from var(--accent-color) r g b / 0.15);
     color: var(--accent-text);
     border-left-color: var(--accent-color);
     font-weight: 500;
@@ -197,7 +203,7 @@ body {
 }
 
 .sidebar-toggle:hover {
-    background: rgba(var(--accent-rgb), 0.1);
+    background: rgb(from var(--accent-color) r g b / 0.1);
     color: var(--accent-text);
 }
 
@@ -223,7 +229,7 @@ body {
     align-items: center;
     gap: 0.75rem;
     padding: 0.75rem 1.25rem;
-    background: rgba(var(--accent-rgb), 0.1);
+    background: rgb(from var(--accent-color) r g b / 0.1);
     border-radius: 25px;
     color: var(--accent-text);
     font-weight: 500;
@@ -328,7 +334,7 @@ body {
     padding: 1rem;
     background: linear-gradient(135deg, var(--accent-color), var(--accent-end));
     color: var(--accent-contrast);
-    border: 1px solid rgba(var(--accent-rgb), 0.3);
+    border: 1px solid rgb(from var(--accent-color) r g b / 0.3);
     border-radius: 12px;
     cursor: pointer;
     transition: all 0.3s ease;
@@ -339,8 +345,8 @@ body {
 .quick-btn:hover {
     transform: translateY(-2px);
     background: linear-gradient(135deg, var(--accent-hover), var(--accent-end));
-    box-shadow: 0 8px 25px rgba(var(--accent-rgb), 0.3);
-    border-color: rgba(var(--accent-rgb), 0.6);
+    box-shadow: 0 8px 25px rgb(from var(--accent-color) r g b / 0.3);
+    border-color: rgb(from var(--accent-color) r g b / 0.6);
 }
 
 .quick-btn i {
@@ -359,7 +365,7 @@ body {
     align-items: center;
     gap: 1rem;
     padding: 1rem;
-    background: rgba(var(--accent-rgb), 0.05);
+    background: rgb(from var(--accent-color) r g b / 0.05);
     border-radius: 12px;
 }
 
@@ -396,7 +402,7 @@ body {
     align-items: center;
     gap: 1rem;
     padding: 1rem;
-    background: rgba(var(--accent-rgb), 0.05);
+    background: rgb(from var(--accent-color) r g b / 0.05);
     border-radius: 12px;
 }
 
@@ -485,7 +491,7 @@ body {
     align-items: center;
     gap: 1.25rem;
     padding: 1.25rem;
-    background: rgba(var(--accent-rgb), 0.05);
+    background: rgb(from var(--accent-color) r g b / 0.05);
     border-radius: 12px;
     min-height: 75px;
 }
@@ -660,7 +666,7 @@ body {
     background: var(--accent-color);
     color: var(--accent-contrast);
     transform: translateY(-3px);
-    box-shadow: 0 6px 20px rgba(var(--accent-rgb), 0.4);
+    box-shadow: 0 6px 20px rgb(from var(--accent-color) r g b / 0.4);
     z-index: 100; /* Higher z-index to bring to front */
     position: relative; /* Ensure z-index works */
 }
@@ -1101,7 +1107,7 @@ body {
 
 .color-option.selected {
     border-color: var(--accent-color);
-    box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.5);
+    box-shadow: 0 0 10px rgb(from var(--accent-color) r g b / 0.5);
 }
 
 /* Mode Control */
@@ -1159,7 +1165,7 @@ body {
 .mode-btn.active {
     background: var(--accent-color);
     color: var(--accent-contrast);
-    box-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.3);
+    box-shadow: 0 4px 12px rgb(from var(--accent-color) r g b / 0.3);
 }
 
 .mode-btn i {
@@ -1198,7 +1204,7 @@ body {
 
 .device-btn:hover, .automation-btn:hover {
     transform: scale(1.1);
-    box-shadow: 0 8px 25px rgba(var(--accent-rgb), 0.3);
+    box-shadow: 0 8px 25px rgb(from var(--accent-color) r g b / 0.3);
 }
 
 .device-btn.off, .automation-btn.off {
@@ -1641,7 +1647,7 @@ body {
 /* Current color option styles */
 .color-option.current {
     border: 2px solid var(--accent-color);
-    box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.3);
+    box-shadow: 0 0 0 2px rgb(from var(--accent-color) r g b / 0.3);
 }
 
 .color-input {
@@ -1728,7 +1734,7 @@ body {
 
 .color-option.active {
     border-color: var(--accent-color);
-    box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.3);
+    box-shadow: 0 0 0 2px rgb(from var(--accent-color) r g b / 0.3);
     transform: scale(1.05);
 }
 
@@ -1774,7 +1780,7 @@ body {
 
 .effect-btn:hover {
     border-color: var(--accent-color);
-    background: rgba(var(--accent-rgb), 0.05);
+    background: rgb(from var(--accent-color) r g b / 0.05);
     transform: translateY(-1px);
 }
 
@@ -1782,7 +1788,7 @@ body {
     border-color: var(--accent-color);
     background: var(--accent-color);
     color: var(--accent-contrast);
-    box-shadow: 0 2px 8px rgba(var(--accent-rgb), 0.3);
+    box-shadow: 0 2px 8px rgb(from var(--accent-color) r g b / 0.3);
 }
 
 .effect-btn i {
@@ -1818,14 +1824,14 @@ body {
 
 .effect-select:hover {
     border-color: var(--accent-color);
-    background-color: rgba(var(--accent-rgb), 0.05);
+    background-color: rgb(from var(--accent-color) r g b / 0.05);
     transform: translateY(-1px);
 }
 
 .effect-select:focus {
     outline: none;
     border-color: var(--accent-color);
-    box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.2);
+    box-shadow: 0 0 0 2px rgb(from var(--accent-color) r g b / 0.2);
 }
 
 .effect-select option {
@@ -1843,7 +1849,7 @@ body {
 
 [data-theme="dark"] .effect-select:hover {
     border-color: var(--accent-color);
-    background-color: rgba(var(--accent-rgb), 0.1);
+    background-color: rgb(from var(--accent-color) r g b / 0.1);
 }
 
 [data-theme="dark"] .effect-select option {
@@ -2119,7 +2125,7 @@ body {
 }
 
 .notification-item.unread {
-    background: rgba(var(--accent-rgb), 0.04);
+    background: rgb(from var(--accent-color) r g b / 0.04);
     border-left-color: var(--accent-color);
 }
 
@@ -2705,7 +2711,7 @@ body {
 }
 
 .sensor-item:hover {
-    background: rgba(var(--accent-rgb), 0.1);
+    background: rgb(from var(--accent-color) r g b / 0.1);
     border-color: var(--accent-color);
 }
 
@@ -2870,16 +2876,16 @@ body {
 .room-title i {
     color: var(--accent-text);
     font-size: 1.2rem;
-    background: rgba(var(--accent-rgb), 0.18);
+    background: rgb(from var(--accent-color) r g b / 0.18);
     padding: 0.75rem;
     border-radius: 12px;
-    border: 2px solid rgba(var(--accent-rgb), 0.5);
-    box-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.2), 0 2px 4px rgba(0, 0, 0, 0.1);
+    border: 2px solid rgb(from var(--accent-color) r g b / 0.5);
+    box-shadow: 0 4px 12px rgb(from var(--accent-color) r g b / 0.2), 0 2px 4px rgba(0, 0, 0, 0.1);
     backdrop-filter: blur(10px);
 }
 
 [data-theme="dark"] .room-title i {
-    box-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.2), 0 2px 4px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 4px 12px rgb(from var(--accent-color) r g b / 0.2), 0 2px 4px rgba(0, 0, 0, 0.3);
 }
 
 .devices-row {
@@ -3710,7 +3716,7 @@ body {
 .chart-select:focus {
     outline: none;
     border-color: var(--accent-color);
-    box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.2);
+    box-shadow: 0 0 0 2px rgb(from var(--accent-color) r g b / 0.2);
 }
 
 .chart-select:hover {
@@ -4173,7 +4179,7 @@ body {
 }
 
 .toggle-label:hover .toggle-slider {
-    box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.3);
+    box-shadow: 0 0 8px rgb(from var(--accent-color) r g b / 0.3);
 }
 
 /* Device card hiding when toggle is off */
@@ -4310,7 +4316,7 @@ body {
 
 .loading-container {
     text-align: center;
-    color: rgb(var(--on-bg-rgb));
+    color: var(--on-bg);
     max-width: 400px;
     padding: 2rem;
 }
@@ -4322,8 +4328,8 @@ body {
 .spinner {
     width: 60px;
     height: 60px;
-    border: 4px solid rgba(var(--on-bg-rgb), 0.3);
-    border-top: 4px solid rgb(var(--on-bg-rgb));
+    border: 4px solid rgb(from var(--on-bg) r g b / 0.3);
+    border-top: 4px solid var(--on-bg);
     border-radius: 50%;
     animation: spin 1s linear infinite;
     margin: 0 auto;
@@ -4354,7 +4360,7 @@ body {
 .progress-bar {
     width: 100%;
     height: 6px;
-    background: rgba(var(--on-bg-rgb), 0.2);
+    background: rgb(from var(--on-bg) r g b / 0.2);
     border-radius: 3px;
     overflow: hidden;
     margin-bottom: 0.5rem;
@@ -4378,8 +4384,8 @@ body {
 }
 
 .retry-btn {
-    background: rgba(var(--on-bg-rgb), 0.2);
-    border: 1px solid rgba(var(--on-bg-rgb), 0.3);
+    background: rgb(from var(--on-bg) r g b / 0.2);
+    border: 1px solid rgb(from var(--on-bg) r g b / 0.3);
     color: inherit;
     padding: 0.75rem 1.5rem;
     border-radius: 8px;
@@ -4392,8 +4398,8 @@ body {
 }
 
 .retry-btn:hover {
-    background: rgba(var(--on-bg-rgb), 0.3);
-    border-color: rgba(var(--on-bg-rgb), 0.5);
+    background: rgb(from var(--on-bg) r g b / 0.3);
+    border-color: rgb(from var(--on-bg) r g b / 0.5);
     transform: translateY(-2px);
 }
 
@@ -4531,7 +4537,7 @@ body {
 .page-spinner {
     width: 40px;
     height: 40px;
-    border: 3px solid rgba(var(--accent-rgb), 0.3);
+    border: 3px solid rgb(from var(--accent-color) r g b / 0.3);
     border-top: 3px solid var(--accent-color);
     border-radius: 50%;
     animation: spin 1s linear infinite;
