@@ -19,6 +19,11 @@
 										"is_day": bool, //false — ночная иконка (луна вместо солнца)
 					},
 					"unread_notifications": int16,
+					"accent_color": {
+										"r": uint8,
+										"g": uint8,
+										"b": uint8,
+					},
 	},
 }
 ```
@@ -318,6 +323,21 @@
 	"message": {
 				"is_success": bool,
 				"error": string //empty if success=true
+	}
+}
+```
+
+## Изменение акцентного цвета:
+```json
+{
+	"type": "accent_color_msg",
+	"request_id": uint32,
+	"message": {
+				"color": {
+							"r": uint8,
+							"g": uint8,
+							"b": uint8,
+				}
 	}
 }
 ```

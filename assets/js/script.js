@@ -217,6 +217,10 @@ class ConnectionManager {
             this.updateNotificationBadge(data.unread_notifications);
         }
 
+        if (data.accent_color) {
+            window.accentTheme.apply(data.accent_color);
+        }
+
         if (this.isDataLoaded) {
             // Тихое переподключение: интерфейс остаётся как есть, обновляется только текущая страница
             window.dashboard.refreshPage(window.dashboard.currentView);

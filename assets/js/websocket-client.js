@@ -115,6 +115,8 @@ class WebSocketClient {
             this.handleJoinMessage(data);
         });
 
+        this.messageHandlers.set('accent_color_msg', (data) => window.accentTheme.apply(data.color));
+
         const pageTypes = [
             'dashboard_page_msg',
             'lighting_page_msg', 

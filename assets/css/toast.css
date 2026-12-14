@@ -121,12 +121,12 @@
 }
 
 .toast-loading {
-    border-left-color: #667eea;
-    background: linear-gradient(to right, rgba(102, 126, 234, 0.05), transparent), var(--toast-bg);
+    border-left-color: var(--accent-color);
+    background: linear-gradient(to right, rgba(var(--accent-rgb), 0.05), transparent), var(--toast-bg);
 }
 
 .toast-loading .toast-icon {
-    color: #667eea;
+    color: var(--accent-text);
 }
 
 /* Minimized state for overflow handling */
@@ -186,7 +186,7 @@
 }
 
 [data-theme="dark"] .toast-loading {
-    background: linear-gradient(to right, rgba(102, 126, 234, 0.15), transparent), var(--toast-bg);
+    background: linear-gradient(to right, rgba(var(--accent-rgb), 0.15), transparent), var(--toast-bg);
 }
 
 [data-theme="dark"] .toast-close:hover {
