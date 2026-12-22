@@ -14,7 +14,7 @@
 					
 					"weather": {
 										"temp_current": int16,
-										"temp_unit": string, //C,F
+										"temp_unit": string, //°C, °F — вместе со знаком градуса
 										"weather_code": uint8, //код погоды WMO 4677, как в Open-Meteo
 										"is_day": bool, //false — ночная иконка (луна вместо солнца)
 					},
@@ -41,7 +41,7 @@
 					}],
 					"climate": {
 										"temp": float32,
-										"temp_unit": string, //C,F
+										"temp_unit": string, //°C, °F — вместе со знаком градуса
 										"humidity": uint8,
 										"co2": uint16,
 										
@@ -103,7 +103,7 @@
 							"is_available": bool,
 							"temp_current": float32,
 							"temp_target": int16,
-							"temp_unit": string, //C,F
+							"temp_unit": string, //°C, °F — вместе со знаком градуса
 							"mode": uint8, //0 auto, 1 cool, 2 dry, 3 heat, 255 disabled
 			},
 			"humidifier": {
@@ -233,7 +233,7 @@
 	"type": "weather_page_msg",
 	"request_id": uint32,
 	"message": {
-			"temp_unit": string, //C, F
+			"temp_unit": string, //°C, °F — вместе со знаком градуса
 			"distance_unit": string, //meter, feet
 			"current": {
 							"location_name": string,

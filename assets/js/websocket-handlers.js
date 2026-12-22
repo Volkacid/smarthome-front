@@ -398,7 +398,7 @@ class WebSocketDataHandlers {
         if (data.thermostat) {
             const t = data.thermostat;
             this.updateElement('#climate-view .temperature-value', this.formatTemperature(t.temp_current, t.temp_unit));
-            this.updateElement('#climate-view .temperature-target-value', `${t.temp_target}°${t.temp_unit}`);
+            this.updateElement('#climate-view .temperature-target-value', `${t.temp_target}${t.temp_unit}`);
 
             // Update thermostat mode buttons
             // Mode is uint8: 0=auto, 1=cool, 2=dry, 3=heat, 255=disabled
@@ -844,7 +844,7 @@ class WebSocketDataHandlers {
         }
     }
 
-    updateCurrentWeather(current, tempUnit = 'C') {
+    updateCurrentWeather(current, tempUnit = '°C') {
         this.updateElement('#weather-view .weather-location span', current.location_name);
         this.updateElement('#weather-view .temp-value', this.formatTemperature(current.temp_current, tempUnit));
 
@@ -945,9 +945,10 @@ class WebSocketDataHandlers {
         }
     }
 
-    // float32 с сервера приходит как 22.333334 — показываем один знак после запятой
+    // float32 с сервера приходит как 22.333334 — показываем один знак после запятой.
+    // Знак градуса уже есть в единице от сервера («°C»)
     formatTemperature(value, unit) {
-        return `${Math.round(Number(value) * 10) / 10}°${unit}`;
+        return `${Math.round(Number(value) * 10) / 10}${unit}`;
     }
 
     // Сервер отдаёт яркость байтом 0-255, интерфейс работает в процентах

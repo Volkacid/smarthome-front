@@ -249,7 +249,7 @@ class ConnectionManager {
 
         const tempEl = widget.querySelector('span');
         if (tempEl) {
-            tempEl.textContent = `${weather.temp_current}°${weather.temp_unit}`;
+            tempEl.textContent = `${weather.temp_current}${weather.temp_unit}`;
         }
 
         const iconEl = widget.querySelector('.weather-svg');
